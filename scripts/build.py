@@ -139,9 +139,13 @@ CATS=[('inf',r'serial killer|murderer|criminal|mobster|gangster|fraudster|con ar
 ]
 for e in people.values():
     occ=' | '.join(o.lower() for o in e.get('occ',[]))+' | '+e['d'].lower()
-    cats=[c for c,rx in CATS if re.search(rx, ' | '.join(o.lower() for o in e.get('occ',[])))]
-    if e.get('conv') or re.search(CATS[0][1], e['d'].lower()): 
-        if 'inf' not in cats: cats.insert(0,'inf')
+    occs=' | '.join(o.lower() for o in e.get('occ',[])); desc=e['d'].lower().replace('war criminal','')
+    other=[c for c,rx in CATS[1:] if re.search(rx, occs)]
+    strong=r'serial killer|murderer|terrorist|gangster|mobster|assassin|fraudster|crime boss|cult leader|drug lord|con artist|outlaw|bank robber|killer|ponzi'
+    d_inf=re.search(CATS[0][1]+r'|convicted|ponzi|con man|fraudster|embezzler|cult leader|al-qaeda', desc) and not re.search('victim|exonerat|wrongful',desc)
+    o_inf=re.search(CATS[0][1], occs) and 'victim' not in desc
+    inf=(d_inf and not ({'pol','mil'} & set(other) and not re.search(strong,desc))) or (o_inf and not other)
+    cats=(['inf'] if inf else [])+other
     if not cats:
         cats=[c for c,rx in CATS[1:] if re.search(rx, e['d'].lower())][:1] or ['oth']
     e['c']=cats
