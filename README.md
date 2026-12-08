@@ -12,7 +12,9 @@ Live page: https://zachzc3.github.io/celebs-like-us/
 - **Explore:** filter all ~12,500 people by kind of famous (actors, athletes, musicians, politicians, writers,
   business, science, infamous and more), state, city, school, religion, gender, orientation, star sign, weekday,
   award (EGOT, Oscar, Nobel, Hall of Fame...), politics, living or dead and nationality, with breakdown charts.
-- **Map:** where they were born and where they grew up, with lines between the two.
+- **Map:** one dot per person, colored by kind of famous (tap a color to hide it), at where they were born and/or grew up, with a religion filter and a birth-year range (e.g. born since 1900).
+- **Religion:** how many famous people of each faith, the denominations listed, who's in each, faith by kind of famous, and faith share by decade born. Also takes a birth-year range.
+- **Birth-year range** (from / to, plus quick picks like "Since 1900") also works on Explore.
 - **By state** and **Records** (most marriages, divorces, kids, youngest/oldest first marriage, tallest, shortest,
   longest marriages, EGOT winners).
 
