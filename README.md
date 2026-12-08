@@ -14,6 +14,7 @@ Live page: https://zachzc3.github.io/celebs-like-us/
   award (EGOT, Oscar, Nobel, Hall of Fame...), politics, living or dead and nationality, with breakdown charts.
 - **Map:** one dot per person, colored by kind of famous (tap a color to hide it), at where they were born and/or grew up, with a religion filter and a birth-year range (e.g. born since 1900).
 - **Religion:** how many famous people of each faith, the denominations listed, who's in each, faith by kind of famous, and faith share by decade born. Also takes a birth-year range.
+- **Schools:** colleges or high schools ranked by famous alumni (optionally rolling law, business and grad schools into their university), each school's alumni, what they're famous for, degrees, majors and birthplaces, the top schools for each kind of famous, and an Ivy League breakdown.
 - **Birth-year range** (from / to, plus quick picks like "Since 1900") also works on Explore.
 - **By state** and **Records** (most marriages, divorces, kids, youngest/oldest first marriage, tallest, shortest,
   longest marriages, EGOT winners).

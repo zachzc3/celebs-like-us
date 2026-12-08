@@ -87,7 +87,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mute);font
 <p>Put in your birthday, where you're from, your faith, your school and more, and see which famous (and infamous) people share it. About 12,500 well-known people, mostly Americans.</p>
 </header>
 <nav class="tabs" aria-label="Sections">
- <a href="#birthday">Your birthday</a><a href="#me">Just like me</a><a href="#explore">Explore</a><a href="#map">Map</a><a href="#religion">Religion</a><a href="#states">By state</a><a href="#records">Records</a><a href="#about">About the data</a>
+ <a href="#birthday">Your birthday</a><a href="#me">Just like me</a><a href="#explore">Explore</a><a href="#map">Map</a><a href="#religion">Religion</a><a href="#schools">Schools</a><a href="#states">By state</a><a href="#records">Records</a><a href="#about">About the data</a>
 </nav>
 <main id="app"><div class="card">Loading 12,000+ famous people…</div></main>
 <footer>Data: <a href="https://www.wikidata.org/">Wikidata</a> (CC0), pulled December 2026, plus a small hand-checked list of hometowns, team loyalties and political endorsements. Some facts may be missing or out of date.</footer>
@@ -188,7 +188,7 @@ function openP(p){
 const ftin=cm=>{const i=Math.round(cm/2.54);return `${Math.floor(i/12)}′${i%12}″`};
 
 /* ---------- routing ---------- */
-const VIEWS={birthday:vBirthday,me:vMe,explore:vExplore,map:vMap,religion:vReligion,states:vStates,records:vRecords,about:vAbout};
+const VIEWS={birthday:vBirthday,me:vMe,explore:vExplore,map:vMap,religion:vReligion,schools:vSchools,states:vStates,records:vRecords,about:vAbout};
 function route(){
   const h=(location.hash.slice(1).split('?')[0])||'birthday';
   $$('nav.tabs a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+h?'page':'false'));
@@ -333,7 +333,7 @@ function applyF(list=P){
    &&(!F.cat||p.c.includes(F.cat))&&(!F.st||p.bst===F.st||p.rst===F.st)&&(!F.rf||(F.rf==='Jewish (religion or heritage)'?p.jw:(p.rf||[]).includes(F.rf)))
    &&(!F.g||p.g===F.g)&&(!F.o||p.o===F.o)&&(F.z===undefined||F.z===''||p.z==F.z)&&(F.wd===undefined||F.wd===''||p.wd==F.wd)
    &&(!F.aw||(p.a||[]).includes(F.aw))&&(!F.pl||(p.pl&&p.pl[0]===F.pl))&&(!F.life||(F.life==='a'?p.alive:!p.alive))&&(!F.us||(F.us==='us'?p.us:!p.us))
-   &&(!F.city||p.bcity===F.city||p.rcity===F.city)&&(!F.school||(p.edu||[]).some(e=>e[0]===F.school))
+   &&(!F.city||p.bcity===F.city||p.rcity===F.city)&&(!F.school||(p.edu||[]).some(e=>e[0]===F.school)||schoolsOf(p,'c',true).includes(F.school)||schoolsOf(p,'h').includes(F.school))
    &&(!F.y0||p.y>=+F.y0)&&(!F.y1||p.y<=+F.y1));
 }
 const YPRE=[['','All years'],['1900','Since 1900'],['1950','Since 1950'],['1980','Since 1980'],['2000','Since 2000']];
@@ -501,6 +501,77 @@ function vReligion(){
   });
   $('#rgo').onclick=()=>{F.rf=sel;location.hash='explore'};
   $('#rmap').onclick=()=>{F.rf=sel;location.hash='map'};
+}
+
+/* ---------- schools ---------- */
+const UNI=[['Harvard University',/^Harvard /],['Yale University',/^Yale /],['Princeton University',/^Princeton (University|Theological)/],
+ ['Columbia University',/^Columbia (University|College|Law|Business|Graduate|Journalism|School of|Engineering)|^Teachers College, Columbia|^Barnard College/],
+ ['Stanford University',/^Stanford /],['New York University',/^New York University|^NYU /],['University of Pennsylvania',/^University of Pennsylvania|^Wharton School|^Perelman School/],
+ ['Massachusetts Institute of Technology',/^Massachusetts Institute of Technology|^MIT /],['University of Chicago',/^University of Chicago/],['University of Michigan',/^University of Michigan( Law| Medical| School|$)|^Ross School of Business/],
+ ['Northwestern University',/^Northwestern University|^Medill /],['Cornell University',/^Cornell /],['Brown University',/^Brown University|^Warren Alpert/],['Dartmouth College',/^Dartmouth /],
+ ['University of California, Los Angeles',/^University of California, Los Angeles|^UCLA /],['University of Southern California',/^University of Southern California|^USC /],
+ ['University of California, Berkeley',/^University of California, Berkeley|^UC Berkeley|^Berkeley Law|^Haas School/],['Georgetown University',/^Georgetown /],['Duke University',/^Duke /],
+ ['Johns Hopkins University',/^Johns Hopkins /],['University of Texas at Austin',/^University of Texas at Austin|^University of Texas School of Law/],['Vanderbilt University',/^Vanderbilt /],['Boston University',/^Boston University/]];
+const IVY=['Harvard University','Yale University','Princeton University','Columbia University','University of Pennsylvania','Brown University','Dartmouth College','Cornell University'];
+const parentU=n=>{for(const [u,rx] of UNI)if(rx.test(n)||n===u)return u;return n};
+let SMODE='c',SCOMB=true,SSEL=null,SCAT='';
+function schoolsOf(p,mode=SMODE,comb=SCOMB){
+  const out=new Set();
+  for(const e of p.edu||[]){ if((mode==='h')!==(e[3]===1))continue; out.add(e[3]?e[0]+(e[4]?` (${e[4]})`:''):comb?parentU(e[0]):e[0]) }
+  return [...out];
+}
+const inSchool=(p,s)=>schoolsOf(p).includes(s);
+function vSchools(){
+  lists();
+  const base=P.filter(p=>(!F.y0||p.y>=+F.y0)&&(!F.y1||p.y<=+F.y1)&&(!SCAT||p.c.includes(SCAT)));
+  const withS=base.filter(p=>schoolsOf(p).length);
+  const top=count(withS,p=>schoolsOf(p));
+  if(!SSEL||!top.some(t=>t[0]===SSEL))SSEL=top.length?top[0][0]:null;
+  const sel=SSEL, alum=sel?withS.filter(p=>inSchool(p,sel)).sort(byFame):[];
+  const all=top.map(t=>t[0]).sort();
+  const lbl=SMODE==='h'?'high school':'college';
+  const st=(l,fn,lab,n=10,map)=>{const c=count(l,fn).slice(0,n);return c.length?`<div><h3>${lab}</h3>${bars(c.map(([k,v])=>[map?map(k):k,v]))}</div>`:''};
+  const myEdu=p=>(p.edu||[]).filter(e=>!e[3]&&(SCOMB?parentU(e[0]):e[0])===sel);
+  const catTop=Object.keys(CATN).filter(c=>c!=='oth').map(c=>[c,count(withS.filter(p=>p.c.includes(c)),p=>schoolsOf(p)).slice(0,3)]).filter(x=>x[1].length);
+  const collegeKnown=base.filter(p=>schoolsOf(p,'c',true).length);
+  const ivyRows=IVY.map(u=>[u,collegeKnown.filter(p=>schoolsOf(p,'c',true).includes(u)).length,u]).sort((a,b)=>b[1]-a[1]);
+  const anyIvy=collegeKnown.filter(p=>schoolsOf(p,'c',true).some(s=>IVY.includes(s))), ivySet=new Set(anyIvy);
+  const ivyByCat=Object.keys(CATN).filter(c=>c!=='oth').map(c=>{const l=collegeKnown.filter(p=>p.c.includes(c));return l.length>=40?[CATN[c],Math.round(l.filter(p=>ivySet.has(p)).length/l.length*100)]:null}).filter(Boolean).sort((a,b)=>b[1]-a[1]);
+  const degs=count(withS.filter(p=>SMODE==='c'),p=>(p.edu||[]).filter(e=>!e[3]).map(e=>degKind(e[1])));
+  const DN=Object.fromEntries(DEGS);
+  $('#app').innerHTML=`<section class="card"><h2>Schools</h2>
+  <p class="sub">${fmt(withS.length)} of ${fmt(base.length)} people${yearLabel()?' '+yearLabel():''}${SCAT?' ('+CATN[SCAT]+')':''} have a ${lbl} listed. Tap a school to see its famous alumni.</p>
+  <div class="ctl" id="sctl">
+   <div><label>Type</label><div class="seg" id="smode">${[['c','Colleges'],['h','High schools']].map(([k,l])=>`<button data-sm="${k}" aria-pressed="${SMODE===k}">${l}</button>`).join('')}</div></div>
+   <div><label>Kind of famous</label><select id="scat">${opts(Object.entries(CATN),SCAT,'Everyone')}</select></div>
+   <div><label>Find a school</label><input id="sfind" list="dlS" placeholder="e.g. Juilliard School"></div>
+   ${SMODE==='c'?`<div><label><input type="checkbox" id="scomb" ${SCOMB?'checked':''} style="min-height:0;vertical-align:-2px"> Count law, business and grad schools as part of their university</label></div>`:''}
+   ${yearCtl()}
+  </div><datalist id="dlS">${all.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+  <div class="grid2"><div><h3>Most famous alumni</h3>${bars(top.slice(0,25).map(([k,n])=>[k,n,k,k===sel]),{click:'sch'})}</div>
+  <div>${sel?`<h3>${esc(sel)}</h3><div class="tiles">
+    <div class="tile"><b>${fmt(alum.length)}</b><span>famous alumni</span></div>
+    <div class="tile"><b>${fmt(alum.filter(p=>p.alive).length)}</b><span>still living</span></div>
+    <div class="tile"><b>${fmt(alum.filter(p=>(p.a||[]).some(a=>['Oscar','Emmy','Grammy','Tony','Nobel','Pulitzer'].includes(a))).length)}</b><span>won an Oscar, Emmy, Grammy, Tony, Nobel or Pulitzer</span></div>
+    <div class="tile"><b>${fmt(alum.filter(p=>p.c[0]==='inf').length)}</b><span>infamous</span></div></div>
+    ${st(alum,p=>p.c,'What they\'re famous for',8,k=>CATN[k])}
+    ${SMODE==='c'?st(alum,p=>myEdu(p).map(e=>degKind(e[1])),'Degrees (where listed)',6,k=>DN[k])+st(alum,p=>myEdu(p).map(e=>e[2]),'What they studied (where listed)',8):''}
+    ${st(alum,p=>p.bst,'Where they were born',6)}`:''}</div></div></section>
+  ${sel?`<section class="card"><h2>Famous ${lbl==='college'?'alumni':'graduates'} of ${esc(sel)}</h2><div class="ctl"><button class="ghost" id="sgo">Open in Explore</button></div>${grid(alum,24)}
+   <div class="grid2" style="margin-top:12px">${st(alum,p=>Math.floor(p.y/10)*10+'s','Born by decade',20)}</div></section>`:''}
+  <section class="card"><h2>Top ${lbl}s for each kind of famous</h2><p class="sub">The three ${lbl}s with the most famous alumni in each group. Tap one to look at it.</p>
+   <div style="overflow-x:auto"><table><tbody>${catTop.map(([c,l])=>`<tr><td>${CATN[c]}</td>${l.map(([s,n])=>`<td><button class="lnk" data-f="sch" data-k="${esc(s)}">${esc(s)}</button> <span class="note">${n}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
+  <section class="card"><h2>The Ivy League</h2><p class="sub">${fmt(anyIvy.length)} of the ${fmt(collegeKnown.length)} people with a college listed (${Math.round(anyIvy.length/Math.max(1,collegeKnown.length)*100)}%) went to an Ivy, counting their law, business and grad schools.</p>
+   <div class="grid2"><div><h3>Famous alumni by school</h3>${bars(ivyRows,{click:'ivy'})}</div><div><h3>Share who went to an Ivy, by kind of famous</h3>${bars(ivyByCat)}<p class="note">Percent of each group with a college listed. Groups with at least 40 people.</p></div></div></section>
+  ${SMODE==='c'&&degs.length?`<section class="card"><h2>Degrees</h2><p class="sub">Degree types listed for ${fmt(withS.filter(p=>(p.edu||[]).some(e=>e[1])).length)} people.</p>${bars(degs.map(([k,n])=>[DN[k],n]))}
+   <h3>Most common majors</h3>${bars(count(withS,p=>(p.edu||[]).filter(e=>!e[3]).map(e=>e[2])).slice(0,15))}</section>`:''}`;
+  wireYears($('#sctl'),vSchools);
+  $$('#smode button').forEach(b=>b.onclick=()=>{SMODE=b.dataset.sm;SSEL=null;vSchools()});
+  $('#scat').onchange=e=>{SCAT=e.target.value;vSchools()};
+  const sc=$('#scomb'); if(sc)sc.onchange=()=>{SCOMB=sc.checked;SSEL=null;vSchools()};
+  $('#sfind').onchange=e=>{if(all.includes(e.target.value)){SSEL=e.target.value;vSchools()}};
+  const g=$('#sgo'); if(g)g.onclick=()=>{F={sort:'fame'};F.school=sel;location.hash='explore'};
+  $('#app').onclick=e=>{const b=e.target.closest('[data-f="sch"],[data-f="ivy"]');if(!b)return;if(b.dataset.f==='ivy'){SMODE='c';SCOMB=true}SSEL=b.dataset.k;vSchools();window.scrollTo({top:0})};
 }
 
 /* ---------- states ---------- */

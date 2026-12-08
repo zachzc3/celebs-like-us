@@ -79,7 +79,7 @@ for r in J('edu'):
         if deg and not ex[0][1]: ex[0][1]=deg
         if maj and not ex[0][2]: ex[0][2]=maj
         continue
-    lst.append([nm,deg,maj,1 if hs else 0])
+    lst.append([nm,deg,maj,1,PL.get(s,{}).get('st')] if hs else [nm,deg,maj,0])
     if hs and 'rp' not in e and PL.get(s,{}).get('ci'):
         pe=PL[s]; ck=('HS', pe['ci'], pe.get('st'))
         e['rp']=addplace(ck, pe['ci'], pe.get('ll'), pe.get('st'), pe.get('co')); e['rs']='h'
