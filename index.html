@@ -168,7 +168,7 @@ function openP(p){
    p.o&&['Sexual orientation',p.o],
    p.rel&&['Religion',esc(p.rel.join(', '))],
    p.jw&&!(p.rf||[]).includes('Jewish')&&['Heritage','Jewish'],
-   p.edu&&['Schools',p.edu.map(e=>esc(e[0])+(e[1]||e[2]?` <span class="note">${esc([e[1],e[2]].filter(Boolean).join(', '))}</span>`:'')).join('<br>')],
+   p.edu&&['Schools',p.edu.map(e=>{const lv=eduLevel(e);return esc(e[0])+` <span class="note">${esc([lv==='h'?'High school':lv==='p'?'Elementary school':LEVN[lv],e[1],e[2]].filter(Boolean).join(', '))}</span>`}).join('<br>')],
    p.pl&&['Politics',`<span style="color:var(--${p.pl[0]==='D'?'blue':'red'})">${p.pl[0]==='D'?'Democrat':'Republican'}</span> · ${esc(p.pl[1])}`],
    sp.length&&['Marriages',mar],
    p.k!=null&&['Kids',p.k+(p.kg&&(p.kg[0]||p.kg[1])?` <span class="note">(known: ${p.kg[0]} son${p.kg[0]===1?'':'s'}, ${p.kg[1]} daughter${p.kg[1]===1?'':'s'})</span>`:'')],
@@ -333,7 +333,7 @@ function applyF(list=P){
    &&(!F.cat||p.c.includes(F.cat))&&(!F.st||p.bst===F.st||p.rst===F.st)&&(!F.rf||(F.rf==='Jewish (religion or heritage)'?p.jw:(p.rf||[]).includes(F.rf)))
    &&(!F.g||p.g===F.g)&&(!F.o||p.o===F.o)&&(F.z===undefined||F.z===''||p.z==F.z)&&(F.wd===undefined||F.wd===''||p.wd==F.wd)
    &&(!F.aw||(p.a||[]).includes(F.aw))&&(!F.pl||(p.pl&&p.pl[0]===F.pl))&&(!F.life||(F.life==='a'?p.alive:!p.alive))&&(!F.us||(F.us==='us'?p.us:!p.us))
-   &&(!F.city||p.bcity===F.city||p.rcity===F.city)&&(!F.school||(p.edu||[]).some(e=>e[0]===F.school)||schoolsOf(p,'c',true).includes(F.school)||schoolsOf(p,'h').includes(F.school))
+   &&(!F.city||p.bcity===F.city||p.rcity===F.city)&&(!F.school||(p.edu||[]).some(e=>e[0]===F.school)||schoolsOf(p,'c',true,'all').includes(F.school)||schoolsOf(p,'h').includes(F.school))
    &&(!F.y0||p.y>=+F.y0)&&(!F.y1||p.y<=+F.y1));
 }
 const YPRE=[['','All years'],['1900','Since 1900'],['1950','Since 1950'],['1980','Since 1980'],['2000','Since 2000']];
@@ -514,10 +514,19 @@ const UNI=[['Harvard University',/^Harvard /],['Yale University',/^Yale /],['Pri
  ['Johns Hopkins University',/^Johns Hopkins /],['University of Texas at Austin',/^University of Texas at Austin|^University of Texas School of Law/],['Vanderbilt University',/^Vanderbilt /],['Boston University',/^Boston University/]];
 const IVY=['Harvard University','Yale University','Princeton University','Columbia University','University of Pennsylvania','Brown University','Dartmouth College','Cornell University'];
 const parentU=n=>{for(const [u,rx] of UNI)if(rx.test(n)||n===u)return u;return n};
-let SMODE='c',SCOMB=true,SSEL=null,SCAT='';
-function schoolsOf(p,mode=SMODE,comb=SCOMB){
+let SMODE='c',SCOMB=true,SSEL=null,SCAT='',SLEV='all';
+const GRADRX=/law school|school of law|law center|business school|school of business|graduate|medical school|school of medicine|college of medicine|medical college|kennedy school|divinity|seminary|theological|wharton|dental school|school of dentistry|sloan school|booth school|kellogg|haas school|stern school|tuck school|fuqua|fletcher school|school of public|school of international|school of government|school of social work|school of journalism|law college/i;
+const TRAINRX=/\bstudio\b|playhouse|dramatic arts|theatre and film institute|acting school|actors studio|school of acting|stella adler/i;
+// u = undergrad, g = grad school or higher, t = acting/arts training, h = high school
+function eduLevel(e){
+  if(e[3]===1)return 'h'; if(e[3]===2)return 'p';
+  const k=degKind(e[1]); if(k==='BA')return 'u'; if(k)return 'g';
+  if(GRADRX.test(e[0]))return 'g'; if(TRAINRX.test(e[0]))return 't'; return 'u';
+}
+const LEVN={u:'Undergrad',g:'Grad school+',t:'Acting/arts training'};
+function schoolsOf(p,mode=SMODE,comb=SCOMB,lev=SLEV){
   const out=new Set();
-  for(const e of p.edu||[]){ if((mode==='h')!==(e[3]===1))continue; out.add(e[3]?e[0]+(e[4]?` (${e[4]})`:''):comb?parentU(e[0]):e[0]) }
+  for(const e of p.edu||[]){ if(e[3]===2||(mode==='h')!==(e[3]===1))continue; if(mode!=='h'&&lev!=='all'&&eduLevel(e)!==lev)continue; out.add(e[3]?e[0]+(e[4]?` (${e[4]})`:''):comb?parentU(e[0]):e[0]) }
   return [...out];
 }
 const inSchool=(p,s)=>schoolsOf(p).includes(s);
@@ -529,9 +538,9 @@ function vSchools(){
   if(!SSEL||!top.some(t=>t[0]===SSEL))SSEL=top.length?top[0][0]:null;
   const sel=SSEL, alum=sel?withS.filter(p=>inSchool(p,sel)).sort(byFame):[];
   const all=top.map(t=>t[0]).sort();
-  const lbl=SMODE==='h'?'high school':'college';
+  const lbl=SMODE==='h'?'high school':SLEV==='u'?'undergrad college':SLEV==='g'?'grad school':SLEV==='t'?'acting or arts school':'college';
   const st=(l,fn,lab,n=10,map)=>{const c=count(l,fn).slice(0,n);return c.length?`<div><h3>${lab}</h3>${bars(c.map(([k,v])=>[map?map(k):k,v]))}</div>`:''};
-  const myEdu=p=>(p.edu||[]).filter(e=>!e[3]&&(SCOMB?parentU(e[0]):e[0])===sel);
+  const myEdu=p=>(p.edu||[]).filter(e=>!e[3]&&(SLEV==='all'||eduLevel(e)===SLEV)&&(SCOMB?parentU(e[0]):e[0])===sel);
   const catTop=Object.keys(CATN).filter(c=>c!=='oth').map(c=>[c,count(withS.filter(p=>p.c.includes(c)),p=>schoolsOf(p)).slice(0,3)]).filter(x=>x[1].length);
   const collegeKnown=base.filter(p=>schoolsOf(p,'c',true).length);
   const ivyRows=IVY.map(u=>[u,collegeKnown.filter(p=>schoolsOf(p,'c',true).includes(u)).length,u]).sort((a,b)=>b[1]-a[1]);
@@ -545,6 +554,7 @@ function vSchools(){
    <div><label>Type</label><div class="seg" id="smode">${[['c','Colleges'],['h','High schools']].map(([k,l])=>`<button data-sm="${k}" aria-pressed="${SMODE===k}">${l}</button>`).join('')}</div></div>
    <div><label>Kind of famous</label><select id="scat">${opts(Object.entries(CATN),SCAT,'Everyone')}</select></div>
    <div><label>Find a school</label><input id="sfind" list="dlS" placeholder="e.g. Juilliard School"></div>
+   ${SMODE==='c'?`<div><label>Level</label><div class="seg" id="slev">${[['all','All'],['u','Undergrad'],['g','Grad school+'],['t','Acting/arts training']].map(([k,l])=>`<button data-sl="${k}" aria-pressed="${SLEV===k}">${l}</button>`).join('')}</div></div>`:''}
    ${SMODE==='c'?`<div><label><input type="checkbox" id="scomb" ${SCOMB?'checked':''} style="min-height:0;vertical-align:-2px"> Count law, business and grad schools as part of their university</label></div>`:''}
    ${yearCtl()}
   </div><datalist id="dlS">${all.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
@@ -561,12 +571,13 @@ function vSchools(){
    <div class="grid2" style="margin-top:12px">${st(alum,p=>Math.floor(p.y/10)*10+'s','Born by decade',20)}</div></section>`:''}
   <section class="card"><h2>Top ${lbl}s for each kind of famous</h2><p class="sub">The three ${lbl}s with the most famous alumni in each group. Tap one to look at it.</p>
    <div style="overflow-x:auto"><table><tbody>${catTop.map(([c,l])=>`<tr><td>${CATN[c]}</td>${l.map(([s,n])=>`<td><button class="lnk" data-f="sch" data-k="${esc(s)}">${esc(s)}</button> <span class="note">${n}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
-  <section class="card"><h2>The Ivy League</h2><p class="sub">${fmt(anyIvy.length)} of the ${fmt(collegeKnown.length)} people with a college listed (${Math.round(anyIvy.length/Math.max(1,collegeKnown.length)*100)}%) went to an Ivy, counting their law, business and grad schools.</p>
+  <section class="card"><h2>The Ivy League</h2><p class="sub">${fmt(anyIvy.length)} of the ${fmt(collegeKnown.length)} people with ${SLEV==='u'?'an undergrad college':SLEV==='g'?'a grad school':SLEV==='t'?'an acting or arts school':'a college'} listed (${Math.round(anyIvy.length/Math.max(1,collegeKnown.length)*100)}%) went to an Ivy${SLEV==='u'?' for undergrad':SLEV==='g'?' for grad school':', counting law, business and grad schools'}.</p>
    <div class="grid2"><div><h3>Famous alumni by school</h3>${bars(ivyRows,{click:'ivy'})}</div><div><h3>Share who went to an Ivy, by kind of famous</h3>${bars(ivyByCat)}<p class="note">Percent of each group with a college listed. Groups with at least 40 people.</p></div></div></section>
   ${SMODE==='c'&&degs.length?`<section class="card"><h2>Degrees</h2><p class="sub">Degree types listed for ${fmt(withS.filter(p=>(p.edu||[]).some(e=>e[1])).length)} people.</p>${bars(degs.map(([k,n])=>[DN[k],n]))}
    <h3>Most common majors</h3>${bars(count(withS,p=>(p.edu||[]).filter(e=>!e[3]).map(e=>e[2])).slice(0,15))}</section>`:''}`;
   wireYears($('#sctl'),vSchools);
   $$('#smode button').forEach(b=>b.onclick=()=>{SMODE=b.dataset.sm;SSEL=null;vSchools()});
+  $$('#slev button').forEach(b=>b.onclick=()=>{SLEV=b.dataset.sl;SSEL=null;vSchools()});
   $('#scat').onchange=e=>{SCAT=e.target.value;vSchools()};
   const sc=$('#scomb'); if(sc)sc.onchange=()=>{SCOMB=sc.checked;SSEL=null;vSchools()};
   $('#sfind').onchange=e=>{if(all.includes(e.target.value)){SSEL=e.target.value;vSchools()}};

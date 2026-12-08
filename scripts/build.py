@@ -3,7 +3,7 @@ from curated import RAISED, FAN, POL
 def J(n): return json.load(open(f'raw/{n}.json',encoding='utf-8'))
 def qid(u): return u.rsplit('/',1)[-1]
 L={}
-for f in ('_labels_mul','_labels','_labels2'):
+for f in ('_labels3','_labels_mul','_labels','_labels2'):
     for r in J(f): L[qid(r['x']['value'])]=r['l']['value']
 def lab(v): return L.get(qid(v['value']))
 def yr(v):
@@ -20,9 +20,18 @@ for r in J('_places'):
     if 'city' in r and 'ci' not in e: e['ci']=lab(r['city'])
 STYPE=collections.defaultdict(set)
 for r in J('_schooltype'): STYPE[qid(r['x']['value'])].add((lab(r['t']) or '').lower())
-def is_hs(s):
-    t=' '.join(STYPE.get(s,()))
-    return bool(re.search(r'high school|secondary school|preparatory|boarding school|middle school|grammar school|academy', t)) and not re.search(r'university|college', t)
+COLLEGE_NM=r'students league|university|college|institute|conservatory|juilliard|seminary|law|medic|business|graduate|polytechnic|studio|playhouse|dramatic|film|naval academy|military academy|air force academy|coast guard academy|academy of (music|art|dramatic|fine)|school of (art|music|design|the art|visual|drama|dance|theat|nursing|journalism|social|public|government|international|engineering|mines)'
+def school_kind(s):
+    prep=r'(college|university)[- ]prep(aratory)?'
+    t=re.sub(prep,'prep',' | '.join(sorted(STYPE.get(s,())))); nm=re.sub(prep,'prep',L.get(s,'').lower())
+    if re.search(r'elementary|primary school|kindergarten|grade school|\bp\.s\. \d', nm): return 2
+    if re.search(r'universit|college|conservator|higher education|institute of technology|seminary|law school|business school|medical school|graduate school', t): return 0
+    if re.search(r'high school|secondary|preparatory|\bprep\b|boarding school|independent school|private school|day school|k-12|middle school|grammar school|gymnasium|lyc[eé]e|public school|charter school|magnet school|academy', t) and not re.search(COLLEGE_NM, nm): return 1
+    if re.search(r'elementary|primary school|kindergarten|grade school|junior school', t+' '+nm) and not re.search(COLLEGE_NM, nm): return 2
+    if re.search(r'high school|secondary|preparatory|prep school|day school|\bprep\b|academy|lyc[eé]e|gymnasium|children.s school', nm) and not re.search(COLLEGE_NM, nm): return 1
+    if t in ('school','private school') and re.search(r'school$',nm) and not re.search(COLLEGE_NM, nm): return 1
+    return 0
+def is_hs(s): return school_kind(s)==1
 places=[]; pidx={}
 def addplace(key,name,ll,st,co):
     if key in pidx: return pidx[key]
@@ -79,7 +88,8 @@ for r in J('edu'):
         if deg and not ex[0][1]: ex[0][1]=deg
         if maj and not ex[0][2]: ex[0][2]=maj
         continue
-    lst.append([nm,deg,maj,1,PL.get(s,{}).get('st')] if hs else [nm,deg,maj,0])
+    sk=school_kind(s)
+    lst.append([nm,deg,maj,1,PL.get(s,{}).get('st')] if sk==1 else [nm,deg,maj,sk])
     if hs and 'rp' not in e and PL.get(s,{}).get('ci'):
         pe=PL[s]; ck=('HS', pe['ci'], pe.get('st'))
         e['rp']=addplace(ck, pe['ci'], pe.get('ll'), pe.get('st'), pe.get('co')); e['rs']='h'
