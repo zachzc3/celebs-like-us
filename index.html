@@ -84,6 +84,19 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mute);font
 .cmp>div:nth-child(n+4){border-top:1px solid var(--grid);padding-top:7px}
 @media (max-width:560px){.cmp{grid-template-columns:minmax(70px,max-content) minmax(0,1fr) minmax(0,1fr);gap:6px 8px;font-size:13px}}
 .ctl.tight{gap:10px;margin:4px 0 8px}.ctl.tight label{font-size:12px;margin-bottom:2px}.ctl.tight input{min-height:32px;padding:4px 8px;font-size:14px;min-width:0}.ctl.tight .seg button,.ctl.tight button.ghost{min-height:32px;padding:4px 10px;font-size:14px}
+.fwrap{overflow-x:auto;border:1px solid var(--grid);border-radius:10px;background:var(--page);-webkit-overflow-scrolling:touch}
+.ftree{position:relative;margin:0 auto}.ftree svg{position:absolute;left:0;top:0}
+.fn{position:absolute;width:104px;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;cursor:pointer;font:inherit;color:var(--ink);padding:0}
+.fn .ph{width:60px;height:60px;border-radius:50%;background:var(--grid) center/cover no-repeat;border:3px solid var(--page);box-shadow:0 0 0 1px var(--axis);display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--mute)}
+.fn.on .ph{box-shadow:0 0 0 3px var(--ink)}.fn:hover .ph{box-shadow:0 0 0 2px var(--ink)}
+.fn b{font-size:12px;line-height:1.2;text-align:center;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;background:var(--page);border-radius:4px;padding:0 3px}
+.flab{font-size:11px;fill:var(--mute);paint-order:stroke;stroke:var(--page);stroke-width:3px}
+.fpath{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.fam{text-align:left;font:inherit;color:inherit;background:none;border:1px solid var(--grid);border-radius:10px;padding:10px 12px;cursor:pointer}.fam:hover,.fpair:hover{border-color:var(--axis)}
+.fpairs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.fpair{display:grid;grid-template-columns:44px 44px minmax(0,1fr);gap:6px;align-items:center;text-align:left;font:inherit;color:inherit;background:none;border:1px solid var(--grid);border-radius:10px;padding:8px;cursor:pointer}
+.fpair .ph{width:44px;height:44px;border-radius:50%;background:var(--grid) center/cover no-repeat}
+.fpair .tx{font-size:12.5px;line-height:1.3;min-width:0}.fpair .tx b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -92,7 +105,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mute);font
 <p>Put in your birthday, where you're from, your faith, your school and more, and see which famous (and infamous) people share it. About 13,300 well-known people, mostly Americans plus the giants of history, each with a fame score, a historical impact score and an honors score.</p>
 </header>
 <nav class="tabs" aria-label="Sections">
- <a href="#birthday">Your birthday</a><a href="#me">Just like me</a><a href="#age">At your age</a><a href="#compare">Compare</a><a href="#explore">Explore</a><a href="#lists">Lists</a><a href="#map">Map</a><a href="#wikimap">Wikipedia map</a><a href="#religion">Religion</a><a href="#schools">Schools</a><a href="#states">By state</a><a href="#records">Records</a><a href="#about">About the data</a>
+ <a href="#birthday">Your birthday</a><a href="#me">Just like me</a><a href="#age">At your age</a><a href="#compare">Compare</a><a href="#family">Families</a><a href="#explore">Explore</a><a href="#lists">Lists</a><a href="#map">Map</a><a href="#wikimap">Wikipedia map</a><a href="#religion">Religion</a><a href="#schools">Schools</a><a href="#states">By state</a><a href="#records">Records</a><a href="#about">About the data</a>
 </nav>
 <main id="app"><div class="card">Loading 13,300 famous people…</div></main>
 <footer>Data: <a href="https://www.wikidata.org/">Wikidata</a> (CC0), pulled December 2026; historical impact uses <a href="https://github.com/athalhammer/danker">danker</a> Wikipedia PageRank (CC BY-SA 3.0, A. Thalhammer); plus a small hand-checked list of hometowns, team loyalties and political endorsements. Some facts may be missing or out of date.</footer>
@@ -139,7 +152,7 @@ function init(D){
     p.alive=!p.x; p.age=p.alive?ageAt(p.b,TODAY):null;
     p.lc=p.n.toLowerCase();
   });
-  scores(); buildLists();
+  scores(); buildLists(); famLoad().catch(()=>{}); famLoad().catch(()=>{}); famLoad().catch(()=>{}); famLoad().catch(()=>{}); famLoad().catch(()=>{}); famLoad().catch(()=>{});
   STATES=[...new Set(P.map(p=>p.bst).concat(P.map(p=>p.rst)).filter(Boolean))].sort();
   window.addEventListener('hashchange',route); route();
 }
@@ -194,6 +207,7 @@ function openP(p){
    p.fan&&['Roots for',esc(p.fan)],
    p.a&&['Awards',esc(p.a.join(', '))],
    p.conv&&['Convicted of',esc(p.conv.join(', '))],
+   FAM&&FAM.adj.has(p)&&['Famous family',FAM.adj.get(p).slice().sort((a,b)=>byFame(a.o,b.o)).slice(0,12).map(e=>`<button class="lnk" data-id="${e.o.id}">${esc(e.o.n)}</button> <span class="note">${esc(e.w)}</span>`).join(' · ')+` · <a href="#family?p=${p.id}" onclick="document.getElementById('dlg').close()">family tree</a>`],
    ['Known as',esc((p.occ||[]).join(', ')||'—')],
   ].filter(Boolean);
   $('#dlgBody').innerHTML=`<button class="close" aria-label="Close">×</button><div class="dh"><div class="ph" ${u?`style="background-image:url('${u}')"`:''}></div><div><h2>${esc(p.n)}</h2><div class="sub">${esc(p.d)}</div>${p.c.map(c=>`<span class="tag ${c==='inf'?'inf':''}">${CATN[c]}</span>`).join('')}</div></div>
@@ -606,7 +620,133 @@ function cmpRun(A,B){
   }).catch(e=>{const el=$('#cpath');if(el)el.textContent='Could not load Wikipedia links: '+e.message});
 }
 /* ---------- end new features ---------- */
-const VIEWS={birthday:vBirthday,me:vMe,age:vAge,compare:vCompare,explore:vExplore,lists:vLists,map:vMap,wikimap:vNet,religion:vReligion,schools:vSchools,states:vStates,records:vRecords,about:vAbout};
+/* ---------- Families & couples: how famous people are related ---------- */
+// family.json: e = [[a, b, type, kinship?]]  s married, p partners, c a is b's parent, b siblings, r b is a's <kinship>
+let FAM=null, FAMP=null;
+const KIN={ // base role -> [male word, female word, generations relative to the other person]
+  grandchild:['grandson','granddaughter',2],grandparent:['grandfather','grandmother',-2],'great-grandchild':['great-grandson','great-granddaughter',3],'great-grandparent':['great-grandfather','great-grandmother',-3],
+  nibling:['nephew','niece',1],auncle:['uncle','aunt',-1],'child-in-law':['son-in-law','daughter-in-law',1],'parent-in-law':['father-in-law','mother-in-law',-1],
+  'sibling-in-law':['brother-in-law','sister-in-law',0],stepchild:['stepson','stepdaughter',1],stepparent:['stepfather','stepmother',-1],cousin:['cousin','cousin',0],relative:['relative','relative',0]};
+const KINV={grandchild:'grandparent',grandparent:'grandchild','great-grandchild':'great-grandparent','great-grandparent':'great-grandchild',nibling:'auncle',auncle:'nibling','child-in-law':'parent-in-law','parent-in-law':'child-in-law','sibling-in-law':'sibling-in-law',stepchild:'stepparent',stepparent:'stepchild',cousin:'cousin',relative:'relative'};
+function kinBase(k){k=k.replace(/^(male|female|paternal|maternal) /,'').replace(/^(male|female) /,'');
+  if(/great-grand(son|daughter|child)/.test(k))return 'great-grandchild';if(/great-grand(father|mother|parent)/.test(k))return 'great-grandparent';
+  if(/grand(son|daughter|child)/.test(k))return 'grandchild';if(/grand(father|mother|parent)/.test(k))return 'grandparent';
+  if(/^(nephew|niece)/.test(k))return 'nibling';if(/^(uncle|aunt)/.test(k))return 'auncle';
+  if(/(son|daughter|child)-in-law/.test(k))return 'child-in-law';if(/(father|mother|parent)-in-law/.test(k))return 'parent-in-law';if(/(brother|sister|sibling)-in-law/.test(k))return 'sibling-in-law';
+  if(/step(son|daughter|child)/.test(k))return 'stepchild';if(/step(father|mother|parent)/.test(k))return 'stepparent';if(/cousin/.test(k))return 'cousin';return 'relative'}
+const gw=(p,m,f,n)=>p.g==='M'?m:p.g==='F'||p.g==='TW'?f:n;
+function famLoad(){if(FAMP)return FAMP;FAMP=fetch('family.json').then(r=>{if(!r.ok)throw new Error('family.json '+r.status);return r.json()}).then(d=>{
+  const adj=new Map(),E=[];const add=(x,o)=>{(adj.get(x)||adj.set(x,[]).get(x)).push(o)};
+  for(const [qa,qb,t,kin] of d.e){const a=BYID[qa],b=BYID[qb];if(!a||!b)continue;E.push([a,b,t,kin]);
+    if(t==='s'){add(a,{o:b,t,w:gw(b,'husband','wife','spouse'),g:0});add(b,{o:a,t,w:gw(a,'husband','wife','spouse'),g:0})}
+    else if(t==='p'){add(a,{o:b,t,w:'partner',g:0});add(b,{o:a,t,w:'partner',g:0})}
+    else if(t==='b'){add(a,{o:b,t,w:gw(b,'brother','sister','sibling'),g:0});add(b,{o:a,t,w:gw(a,'brother','sister','sibling'),g:0})}
+    else if(t==='c'){add(a,{o:b,t,w:gw(b,'son','daughter','child'),g:1});add(b,{o:a,t,w:gw(a,'father','mother','parent'),g:-1})}
+    else{const base=kinBase(kin||'relative'),inv=KINV[base],K=KIN[base],I=KIN[inv];
+      add(a,{o:b,t,w:base==='relative'?'relative':(kin||'relative').replace(/^(male|female) /,''),g:K[2]});add(b,{o:a,t,w:gw(a,I[0],I[1],I[0]==='cousin'?'cousin':'relative'),g:I[2]})}}
+  // groups (connected by any link)
+  const grp=new Map();let gi=0;const groups=[];
+  for(const p of adj.keys()){if(grp.has(p))continue;const st=[p],m=[];grp.set(p,gi);while(st.length){const u=st.pop();m.push(u);for(const e of adj.get(u))if(!grp.has(e.o)){grp.set(e.o,gi);st.push(e.o)}}groups.push(m.sort(byFame));gi++}
+  groups.sort((x,y)=>y.length-x.length||byFame(x[0],y[0]));
+  FAM={adj,E,groups,grp};return FAM});return FAMP}
+const FAMW={s:'married',p:'partners',c:'parent and child',b:'siblings',r:'relatives'};
+let FSEL=null, FDEP=2;
+function vFamily(){
+  const qs=new URLSearchParams(location.hash.split('?')[1]||'');
+  $('#app').innerHTML=`<section class="card"><h2>Families &amp; couples</h2><p class="sub">How famous people are related: marriages, relationships, parents and children, siblings and cousins, from Wikidata. Pick someone to see their famous family, or find the chain that connects any two people.</p>
+   <div class="ctl tight"><div><label>Find someone</label><input id="ffind" list="dlFam" placeholder="e.g. John F. Kennedy" style="width:200px"></div>
+    <div><label>How are they connected?</label><div style="display:flex;gap:6px;align-items:center"><input id="ffrom" list="dlFam" placeholder="From" style="width:min(160px,34vw)"><span class="note">→</span><input id="fto" list="dlFam" placeholder="To" style="width:min(160px,34vw)"><button class="ghost" id="fgo">Go</button></div></div></div>
+   <div id="ftry" class="chips" style="margin-top:6px"></div><div id="fpath"></div></section>
+   <section class="card" id="ftree"><p class="sub">Loading families…</p></section><div id="flists"></div>`;
+  famLoad().then(F=>{
+    if(!$('#ftree'))return;
+    const linked=[...F.adj.keys()].sort(byFame);
+    $('#app').insertAdjacentHTML('beforeend',`<datalist id="dlFam">${linked.map(p=>`<option value="${esc(p.n)}">`).join('')}</datalist>`);
+    const find=v=>{v=v.trim().toLowerCase();if(!v)return null;return linked.find(p=>p.lc===v)||linked.find(p=>p.lc.includes(v))};
+    $('#ffind').onchange=()=>{const p=find($('#ffind').value);if(p){FSEL=p;famTree()}};
+    $('#fgo').onclick=()=>{const a=find($('#ffrom').value),b=find($('#fto').value);famPath(a,b)};
+    [$('#ffrom'),$('#fto')].forEach(el=>el.addEventListener('keydown',e=>{if(e.key==='Enter')$('#fgo').click()}));
+    if(qs.get('p')&&BYID[qs.get('p')]&&F.adj.has(BYID[qs.get('p')]))FSEL=BYID[qs.get('p')];
+    if(!FSEL||!F.adj.has(FSEL))FSEL=find('john f. kennedy')||linked[0];
+    famTree();famLists();
+    const big=new Set(F.groups[0]),tries=[['michael jackson','charlie chaplin'],['taylor swift','john f. kennedy'],['donald trump','marilyn monroe'],['elvis presley','nicole kidman']]
+      .map(x=>x.map(n=>linked.find(p=>p.lc===n))).filter(x=>x[0]&&x[1]&&big.has(x[0])&&big.has(x[1]));
+    $('#ftry').innerHTML=tries.length?'<span class="note">Try:</span> '+tries.map(([a,b])=>`<button class="chip" data-fa="${a.id}" data-fb="${b.id}">${esc(a.n)} → ${esc(b.n)}</button>`).join(''):'';
+    $$('#ftry [data-fa]').forEach(c=>c.onclick=()=>{const a=BYID[c.dataset.fa],b=BYID[c.dataset.fb];$('#ffrom').value=a.n;$('#fto').value=b.n;famPath(a,b)});
+    if(qs.get('a')&&qs.get('b'))famPath(BYID[qs.get('a')],BYID[qs.get('b')]);
+  }).catch(e=>{$('#ftree').innerHTML=`<p class="sub">Could not load family links: ${esc(e.message)}</p>`});
+}
+function famTree(){
+  const F=FAM,root=FSEL,el=$('#ftree');if(!el||!root)return;
+  // people within FDEP links of the root (most famous first at each step), at most 70
+  const gen=new Map([[root,0]]),dist=new Map([[root,0]]),via=new Map();let fr=[root];
+  for(let d=1;d<=FDEP&&gen.size<70;d++){
+    // dating partners only for the chosen person; further out, follow family and marriage
+    // dating partners only for the chosen person, and their own families stay out; further out, follow family and marriage
+    const cand=new Map();for(const u of fr){if(u!==root&&via.get(u)==='p')continue;for(const e of F.adj.get(u)||[])if((d===1||e.t!=='p')&&!dist.has(e.o)&&!cand.has(e.o))cand.set(e.o,[gen.get(u)+e.g,e.t])}
+    const nx=[...cand.keys()].sort(byFame).slice(0,Math.max(0,(d===1?70:45)-gen.size));
+    for(const v of nx){dist.set(v,d);gen.set(v,cand.get(v)[0]);via.set(v,cand.get(v)[1])}fr=nx}
+  const nodes=[...gen.keys()],set=new Set(nodes);
+  const par=new Map();for(const [a,b,t] of F.E)if(t==='c'&&set.has(a)&&set.has(b))(par.get(b)||par.set(b,new Set()).get(b)).add(a);
+  const sharePar=(a,b)=>[...(par.get(a)||[])].some(x=>(par.get(b)||new Set()).has(x));
+  const edges=F.E.filter(([a,b,t])=>set.has(a)&&set.has(b)&&(t!=='p'||a===root||b===root)&&!(t==='b'&&sharePar(a,b)));
+  // rows by generation, ordered by the average position of linked people (a few sweeps)
+  const gs=[...new Set(nodes.map(n=>gen.get(n)))].sort((a,b)=>a-b);
+  const rows=gs.map(g=>nodes.filter(n=>gen.get(n)===g));
+  const pos=new Map();const place=()=>rows.forEach(r=>r.forEach((n,i)=>pos.set(n,i-(r.length-1)/2)));place();
+  const nb=new Map(nodes.map(n=>[n,[]]));for(const [a,b,t] of edges){nb.get(a).push([b,t]);nb.get(b).push([a,t])}
+  for(let it=0;it<8;it++){for(const r of rows){const bc=new Map(r.map(n=>{const l=nb.get(n);const w=l.map(([m,t])=>(t==='s'||t==='p'?3:1));const s=l.reduce((acc,[m],i)=>acc+pos.get(m)*w[i],0),ws=w.reduce((a,b)=>a+b,0);return [n,ws?s/ws:pos.get(n)]}));
+    r.sort((a,b)=>bc.get(a)-bc.get(b)||byFame(a,b));
+    // couples side by side
+    const out=[],done=new Set();for(const n of r){if(done.has(n))continue;out.push(n);done.add(n);for(const [m,t] of nb.get(n).slice().sort((x,y)=>(x[1]==='s'?0:1)-(y[1]==='s'?0:1)))if((t==='s'||t==='p')&&gen.get(m)===gen.get(n)&&!done.has(m)){out.push(m);done.add(m)}}
+    r.splice(0,r.length,...out)}place()}
+  const W=118,H=150,maxw=Math.max(...rows.map(r=>r.length)),cw=Math.max(maxw*W,320),ch=rows.length*H;
+  const xy=n=>[cw/2+pos.get(n)*W,(gs.indexOf(gen.get(n))+.5)*H-16];
+  const ST={s:'stroke="#e0457b" stroke-width="2.5"',p:'stroke="#e0457b" stroke-width="2" stroke-dasharray="6 4"',c:'stroke="#8a93a6" stroke-width="2"',b:'stroke="#3d8bfd" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"',r:'stroke="#b0a060" stroke-width="1.6" stroke-dasharray="5 4"'};
+  const lines=edges.map(([a,b,t,kin])=>{const [x1,y1]=xy(a),[x2,y2]=xy(b);
+    const d=y1===y2?`M${x1},${y1} Q${(x1+x2)/2},${y1-22-Math.min(60,Math.abs(x2-x1)*.08)} ${x2},${y2}`:`M${x1},${y1} C${x1},${(y1+y2)/2} ${x2},${(y1+y2)/2} ${x2},${y2}`;
+    const lab=t==='r'?`<text x="${(x1+x2)/2}" y="${(y1+y2)/2-(y1===y2?12+Math.min(30,Math.abs(x2-x1)*.04):0)}" text-anchor="middle" class="flab">${esc(kin||'')}</text>`:'';
+    return `<path d="${d}" fill="none" ${ST[t]}/>${lab}`}).join('');
+  const nodeH=nodes.map(n=>{const [x,y]=xy(n),u=img(n,120);return `<button class="fn${n===root?' on':''}" data-fam="${n.id}" style="left:${x-52}px;top:${y-34}px" title="${esc(n.n)}"><span class="ph" ${u?`style="background-image:url('${u}')"`:''}>${u?'':esc(initials(n.n))}</span><b>${esc(n.n)}</b></button>`}).join('');
+  const rel=F.adj.get(root)||[];const by=t=>rel.filter(e=>e.t===t);
+  const lst=(l)=>l.map(e=>`<button class="lnk" data-fam="${e.o.id}">${esc(e.o.n)}</button> <span class="note">${esc(e.w)}</span>`).join(' · ');
+  const grpN=F.groups[F.groups.findIndex(g=>g.includes(root))]?.length||1;
+  el.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">${esc(root.n)}'s famous family</h2>
+     <div class="ctl tight" style="margin:0"><div class="seg" id="fdep">${[1,2,3].map(d=>`<button data-d="${d}" aria-pressed="${FDEP===d}">${d===1?'Closest':d===2?'Wider family':'Extended'}</button>`).join('')}</div><button class="ghost" data-id="${root.id}">Open card</button></div></div>
+   <p class="sub" style="margin:4px 0 8px">${fmt(rel.length)} direct link${rel.length===1?'':'s'}; part of a group of ${fmt(grpN)} famous people linked by family and relationships. Tap anyone to move to them.</p>
+   <div class="fwrap"><div class="ftree" style="width:${cw}px;height:${ch}px"><svg width="${cw}" height="${ch}">${lines}</svg>${nodeH}</div></div>
+   <div class="legend" style="margin-top:8px"><span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" ${ST.s}/></svg>Married</span><span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" ${ST.p}/></svg>Partners</span><span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" ${ST.c}/></svg>Parent / child</span><span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" ${ST.b}/></svg>Siblings</span><span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" ${ST.r}/></svg>Other relatives</span></div>
+   <dl class="kv">${[['Married to',by('s')],['Partners',by('p')],['Parents',by('c').filter(e=>e.g<0)],['Children',by('c').filter(e=>e.g>0)],['Siblings',by('b')],['Other relatives',by('r')]].filter(x=>x[1].length).map(([k,l])=>`<dt>${k}</dt><dd>${lst(l)}</dd>`).join('')}</dl>`;
+  $$('#fdep button').forEach(b=>b.onclick=()=>{FDEP=+b.dataset.d;famTree()});
+  el.querySelectorAll('[data-fam]').forEach(b=>b.onclick=e=>{e.stopPropagation();FSEL=BYID[b.dataset.fam];famTree();$('#ftree').scrollIntoView({behavior:'smooth',block:'start'})});
+  const wrap=el.querySelector('.fwrap'),[rx]=xy(root);wrap.scrollLeft=rx-wrap.clientWidth/2;
+}
+function famPath(a,b){
+  const el=$('#fpath');if(!el)return;
+  if(!a||!b){el.innerHTML='<p class="sub">Pick two people from the list (only people with famous relatives are in it).</p>';return}
+  const prev=new Map([[a,null]]);let q=[a];
+  while(q.length&&!prev.has(b)){const nq=[];for(const u of q)for(const e of FAM.adj.get(u)||[])if(!prev.has(e.o)){prev.set(e.o,[u,e]);nq.push(e.o)}q=nq}
+  if(!prev.has(b)){el.innerHTML=`<p class="sub">${esc(a.n)} and ${esc(b.n)} aren't connected through famous people's families and relationships.</p>`;return}
+  const steps=[];let x=b;while(prev.get(x)){const [u,e]=prev.get(x);steps.push([u,e]);x=u}steps.reverse();
+  el.innerHTML=`<div class="fpath"><b>${steps.length} step${steps.length===1?'':'s'}:</b> <button class="chip" data-fam="${a.id}">${esc(a.n)}</button>${steps.map(([u,e])=>`<span class="note">→ ${esc(e.w)}</span><button class="chip" data-fam="${e.o.id}">${esc(e.o.n)}</button>`).join('')}</div>`;
+  el.querySelectorAll('[data-fam]').forEach(c=>c.onclick=()=>{FSEL=BYID[c.dataset.fam];famTree();$('#ftree').scrollIntoView({behavior:'smooth',block:'start'})});
+}
+function famLists(){
+  const F=FAM,el=$('#flists');if(!el)return;
+  const big=F.groups[0];
+  const fams=F.groups.slice(1).filter(g=>g.length>=3).slice(0,24);
+  const pairs=t=>F.E.filter(e=>e[2]===t).sort((x,y)=>Math.min(y[0].fs,y[1].fs)-Math.min(x[0].fs,x[1].fs));
+  const pc=(l,word)=>`<div class="fpairs">${l.slice(0,30).map(([a,b,t])=>`<button class="fpair" data-fam="${a.id}"><span class="ph" ${img(a,120)?`style="background-image:url('${img(a,120)}')"`:''}></span><span class="ph" ${img(b,120)?`style="background-image:url('${img(b,120)}')"`:''}></span><span class="tx"><b>${esc(a.n)}</b><b>${esc(b.n)}</b><span class="note">${word(a,b,t)}</span></span></button>`).join('')}</div>`;
+  const sy=(a,b)=>{const s=(a.sp||[]).find(s=>s[0]===b.n);return s&&s[1]?`married ${s[1]}${s[2]?'–'+s[2]+(s[3]==='d'?', divorced':''):''}`:'married'};
+  el.innerHTML=`<section class="card"><h2>The big web</h2><p class="sub"><b>${fmt(big.length)}</b> famous people all connected through marriages, relationships and family, from ${esc(big.slice(0,4).map(p=>p.n).join(', '))} to ${esc(big[big.length-1].n)}. Try connecting any two of them above.</p>${grid(big,12)}</section>
+   <section class="card"><h2>Famous families</h2><p class="sub">Other groups of three or more famous relatives. Tap one to see its tree.</p><div class="grid2">${fams.map(g=>`<button class="fam" data-fam="${g[0].id}"><b>${esc(g[0].n)} and family</b> <span class="note">(${g.length})</span><br><span class="note">${esc(g.slice(0,5).map(p=>p.n).join(', '))}${g.length>5?'…':''}</span></button>`).join('')}</div></section>
+   <section class="card"><h2>Famous couples</h2><p class="sub">Both people are famous in their own right; most famous pairs first.</p>${pc(pairs('s'),sy)}</section>
+   <section class="card"><h2>Famous parents and children</h2>${pc(pairs('c'),(a,b)=>`${gw(a,'father','mother','parent')} and ${gw(b,'son','daughter','child')}`)}</section>
+   <section class="card"><h2>Famous siblings</h2>${pc(pairs('b'),(a,b)=>'siblings')}</section>`;
+  el.querySelectorAll('[data-fam]').forEach(c=>c.onclick=()=>{FSEL=BYID[c.dataset.fam];famTree();$('#ftree').scrollIntoView({behavior:'smooth',block:'start'})});
+}
+/* ---------- end families ---------- */
+const VIEWS={birthday:vBirthday,me:vMe,age:vAge,compare:vCompare,family:vFamily,explore:vExplore,lists:vLists,map:vMap,wikimap:vNet,religion:vReligion,schools:vSchools,states:vStates,records:vRecords,about:vAbout};
 function route(){
   const h=(location.hash.slice(1).split('?')[0])||'birthday';
   $$('nav.tabs a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+h?'page':'false'));
