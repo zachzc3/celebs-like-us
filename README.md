@@ -21,7 +21,10 @@ Live page: https://zachzc3.github.io/celebs-like-us/
   The same list picker filters the Map, Religion, Schools and Explore pages.
 - **Fame score (0-100):** the average of two percentiles: legacy (how many Wikipedia languages cover them) and buzz
   (English Wikipedia page views over the last 60 days, once downloaded).
-- **Impact score:** points for offices (president 25, head of state 15, justice 12...), honors (Nobel 12, Oscar 6...),
+- **Historical impact (0-100):** how many Wikipedia languages cover someone, with a bonus the longer ago they were
+  born, so lasting worldwide attention beats this year's headlines (Einstein, Hitler, Marx, Lenin, Lincoln top it).
+  Modeled on MIT Pantheon's Historical Popularity Index. Measures influence for better or worse, not praise.
+- **Honors & offices:** points for offices (president 25, head of state 15, justice 12...), honors (Nobel 12, Oscar 6...),
   TIME100 years, running or founding major companies and net worth. Each card shows the breakdown. Infamous people get none.
 - **College levels:** each college is marked undergrad or grad school (from degrees, dates, ages and school names),
   and people who left without a degree (dropped out or transferred) are shown in a second color on the Schools page.
