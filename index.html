@@ -79,18 +79,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 footer{max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mute);font-size:13px}
 @media (max-width:560px){h1{font-size:27px}.card{padding:16px}#map{height:460px}.dh .ph{width:84px;height:84px;flex-basis:84px}.people{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
 .leaflet-popup-content{font:13px/1.45 system-ui,sans-serif;max-height:260px;overflow:auto}
-.hl{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:center;max-width:620px;margin:0 auto}
-.hlor{font-weight:700;color:var(--mute)}
-.hlc{display:flex;flex-direction:column;border:2px solid var(--grid);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--surface);text-align:left;font:inherit;color:inherit;padding:0;height:100%}
-.hlc:hover:not([disabled]){border-color:var(--ink)}.hlc[disabled]{cursor:default}
-.hlc .ph{aspect-ratio:1/1;background:var(--grid) center/cover no-repeat}
-.hlc .tx{padding:8px 10px 10px;font-size:13px;color:var(--mute);line-height:1.35}.hlc .tx b{display:block;color:var(--ink);font-size:16px}
-.hlc.ok{border-color:#2e9d5b}.hlc.no{border-color:var(--red);opacity:.75}
-.hlv{margin-top:6px;font-size:15px;font-weight:700;color:var(--ink)}
 .cmp{display:grid;grid-template-columns:minmax(90px,max-content) minmax(0,1fr) minmax(0,1fr);gap:8px 16px;font-size:14px;align-items:start}
 .cmp .cl{color:var(--mute);font-size:13px}.cmp .win{font-weight:700}
 .cmp>div:nth-child(n+4){border-top:1px solid var(--grid);padding-top:7px}
-@media (max-width:560px){.cmp{grid-template-columns:minmax(70px,max-content) minmax(0,1fr) minmax(0,1fr);gap:6px 8px;font-size:13px}.hl{gap:8px}}
+@media (max-width:560px){.cmp{grid-template-columns:minmax(70px,max-content) minmax(0,1fr) minmax(0,1fr);gap:6px 8px;font-size:13px}}
 .ctl.tight{gap:10px;margin:4px 0 8px}.ctl.tight label{font-size:12px;margin-bottom:2px}.ctl.tight input{min-height:32px;padding:4px 8px;font-size:14px;min-width:0}.ctl.tight .seg button,.ctl.tight button.ghost{min-height:32px;padding:4px 10px;font-size:14px}
 </style>
 </head>
@@ -100,7 +92,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mute);font
 <p>Put in your birthday, where you're from, your faith, your school and more, and see which famous (and infamous) people share it. About 13,300 well-known people, mostly Americans plus the giants of history, each with a fame score, a historical impact score and an honors score.</p>
 </header>
 <nav class="tabs" aria-label="Sections">
- <a href="#birthday">Your birthday</a><a href="#me">Just like me</a><a href="#age">At your age</a><a href="#compare">Compare</a><a href="#game">Higher or Lower</a><a href="#explore">Explore</a><a href="#lists">Lists</a><a href="#map">Map</a><a href="#wikimap">Wikipedia map</a><a href="#religion">Religion</a><a href="#schools">Schools</a><a href="#states">By state</a><a href="#records">Records</a><a href="#about">About the data</a>
+ <a href="#birthday">Your birthday</a><a href="#me">Just like me</a><a href="#age">At your age</a><a href="#compare">Compare</a><a href="#explore">Explore</a><a href="#lists">Lists</a><a href="#map">Map</a><a href="#wikimap">Wikipedia map</a><a href="#religion">Religion</a><a href="#schools">Schools</a><a href="#states">By state</a><a href="#records">Records</a><a href="#about">About the data</a>
 </nav>
 <main id="app"><div class="card">Loading 13,300 famous people…</div></main>
 <footer>Data: <a href="https://www.wikidata.org/">Wikidata</a> (CC0), pulled December 2026; historical impact uses <a href="https://github.com/athalhammer/danker">danker</a> Wikipedia PageRank (CC BY-SA 3.0, A. Thalhammer); plus a small hand-checked list of hometowns, team loyalties and political endorsements. Some facts may be missing or out of date.</footer>
@@ -513,58 +505,6 @@ function ageRun(){
   $('#aout').insertAdjacentHTML('beforeend',`<p class="note">Ages come from Wikidata dates. When only the year is known (most awards, works and companies), the age is the year minus their birth year, so it can be one year off. Children count only when the child has their own Wikidata entry.</p>`);
 }
 
-/* ---------- Higher or Lower ---------- */
-const HLM={
-  fame:{q:"Who's more famous?",v:p=>p.fs,s:p=>`${r0(p.fs)} / 100 fame`,ok:p=>true,gap:(a,b)=>Math.abs(a-b)>=4},
-  buzz:{q:"Who gets more Wikipedia readers right now?",v:p=>p.v,s:p=>`${fmt(p.v)} views in a typical 60 days`,ok:p=>p.v>0,gap:(a,b)=>Math.max(a,b)/Math.min(a,b)>=1.25},
-  tall:{q:"Who's taller?",v:p=>p.h,s:p=>`${ftin(p.h)} (${p.h} cm)`,ok:p=>p.h>0,gap:(a,b)=>Math.abs(a-b)>=3},
-  old:{q:"Who was born first?",v:p=>-(p.y*372+p.m*31+p.dd),s:p=>`Born ${MO[p.m-1]} ${p.dd}, ${yf(p.y)}`,ok:p=>!p.yo&&p.m,gap:(a,b)=>Math.abs(a-b)>=200},
-  lang:{q:"Whose Wikipedia article is in more languages?",v:p=>p.s,s:p=>`${p.s} languages`,ok:p=>p.s>0,gap:(a,b)=>Math.max(a,b)/Math.min(a,b)>=1.15},
-};
-const HLD={easy:['Easy',400],med:['Medium',2000],hard:['Hard',1e9]};
-let HL={mode:'fame',diff:'easy',pair:null,streak:0,done:false};
-function hlBest(){try{return +localStorage.getItem(`cjlu_hl_${HL.mode}_${HL.diff}`)||0}catch(e){return 0}}
-function vGame(){
-  $('#app').innerHTML=`<section class="card"><h2>Higher or Lower</h2><p class="sub">Two famous people. Pick the right one and keep your streak going.</p>
-   <div class="ctl"><div><label>Question</label><select id="hlm">${Object.entries(HLM).map(([k,m])=>`<option value="${k}" ${HL.mode===k?'selected':''}>${esc(m.q)}</option>`).join('')}</select></div>
-    <div><label>Who's in it</label><div class="seg" id="hld">${Object.entries(HLD).map(([k,d])=>`<button data-d="${k}" aria-pressed="${HL.diff===k}" title="${k==='hard'?'Everyone with a photo':'Top '+fmt(d[1])+' by fame'}">${d[0]}</button>`).join('')}</div></div></div>
-   <div id="hlq" class="big" style="text-align:center;margin:10px 0 14px"></div><div id="hlb"></div>
-   <div id="hlf" style="text-align:center;margin-top:14px;min-height:40px"></div></section>`;
-  $('#hlm').onchange=()=>{HL.mode=$('#hlm').value;HL.streak=0;hlNext()};
-  $$('#hld button').forEach(b=>b.onclick=()=>{HL.diff=b.dataset.d;$$('#hld button').forEach(x=>x.setAttribute('aria-pressed',x===b));HL.streak=0;hlNext()});
-  hlNext();
-}
-function hlPool(){const m=HLM[HL.mode];return P.filter(p=>p.img&&m.ok(p)).sort(byFame).slice(0,HLD[HL.diff][1])}
-function hlNext(keep){
-  const m=HLM[HL.mode],pool=hlPool();HL.done=false;
-  let a=keep||pool[Math.floor(Math.random()*pool.length)],b=null;
-  for(let i=0;i<200&&!b;i++){const c=pool[Math.floor(Math.random()*pool.length)];if(c!==a&&m.gap(m.v(a),m.v(c)))b=c}
-  if(!b){a=pool[0];b=pool[1]}
-  HL.pair=Math.random()<.5?[a,b]:[b,a];hlDraw();
-}
-function hlDraw(){
-  const m=HLM[HL.mode],[a,b]=HL.pair,win=m.v(a)>m.v(b)?a:b;
-  $('#hlq').textContent=m.q;
-  const one=p=>{const u=img(p,400),cls=HL.done?(p===win?'ok':'no'):'';
-    return `<button class="hlc ${cls}" data-hl="${p.id}" ${HL.done?'disabled':''}><div class="ph" ${u?`style="background-image:url('${u}')"`:''}></div><div class="tx"><b>${esc(p.n)}</b>${esc(short(p))}${HL.done?`<div class="hlv">${esc(m.s(p))}</div>`:''}</div></button>`};
-  $('#hlb').innerHTML=`<div class="hl">${one(a)}<div class="hlor">or</div>${one(b)}</div>`;
-  $$('#hlb [data-hl]').forEach(el=>el.onclick=e=>{e.stopPropagation();hlPick(BYID[el.dataset.hl])});
-  const best=hlBest();
-  $('#hlf').innerHTML=`<span class="note">Streak <b style="color:var(--ink);font-size:16px">${HL.streak}</b> · best ${best}</span>`;
-}
-function hlPick(p){
-  if(HL.done)return;const m=HLM[HL.mode],[a,b]=HL.pair,win=m.v(a)>m.v(b)?a:b;HL.done=true;
-  const right=p===win;if(right)HL.streak++;
-  const best=Math.max(hlBest(),HL.streak);try{localStorage.setItem(`cjlu_hl_${HL.mode}_${HL.diff}`,best)}catch(e){}
-  hlDraw();
-  const n=HL.streak;
-  $('#hlf').innerHTML=right?`<div style="font-weight:700;color:#2e9d5b;margin-bottom:8px">Right! Streak ${n}${n===best&&n>1?' · new best':''}</div><button class="btn" id="hlgo">Next</button>`
-    :`<div style="font-weight:700;color:var(--red);margin-bottom:8px">Not quite. Your streak: ${n} · best ${best}</div><button class="btn" id="hlgo">Play again</button> <button class="ghost" id="hlsh">Copy my score</button> <span class="note" id="hlshm"></span>`;
-  $('#hlgo').onclick=()=>{if(!right)HL.streak=0;hlNext(right?win:null)};$('#hlgo').focus();
-  if($('#hlsh'))$('#hlsh').onclick=()=>{const t=`I got ${n} in a row on "${m.q}" (${HLD[HL.diff][0]}) at Celebrities Are Just Like Us: ${location.origin+location.pathname}#game`;
-    navigator.clipboard.writeText(t).then(()=>$('#hlshm').textContent='Copied',()=>$('#hlshm').textContent=t)};
-}
-
 /* ---------- Compare two people ---------- */
 let NAMEIX=null;
 function nameIx(){if(NAMEIX)return NAMEIX;NAMEIX=new Map();for(const p of P.slice().sort((a,b)=>a.fs-b.fs))NAMEIX.set(p.lc,p);return NAMEIX}
@@ -666,7 +606,7 @@ function cmpRun(A,B){
   }).catch(e=>{const el=$('#cpath');if(el)el.textContent='Could not load Wikipedia links: '+e.message});
 }
 /* ---------- end new features ---------- */
-const VIEWS={birthday:vBirthday,me:vMe,age:vAge,game:vGame,compare:vCompare,explore:vExplore,lists:vLists,map:vMap,wikimap:vNet,religion:vReligion,schools:vSchools,states:vStates,records:vRecords,about:vAbout};
+const VIEWS={birthday:vBirthday,me:vMe,age:vAge,compare:vCompare,explore:vExplore,lists:vLists,map:vMap,wikimap:vNet,religion:vReligion,schools:vSchools,states:vStates,records:vRecords,about:vAbout};
 function route(){
   const h=(location.hash.slice(1).split('?')[0])||'birthday';
   $$('nav.tabs a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+h?'page':'false'));

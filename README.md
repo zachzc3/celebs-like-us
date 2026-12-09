@@ -11,7 +11,6 @@ Live page: https://zachzc3.github.io/celebs-like-us/
   and favorite team. Get your closest celebrity matches and a row for each trait.
 - **At your age:** pick an age (yours, from your birthday) and see what famous people did at exactly that age: major awards won, offices taken, first TIME100, companies founded, famous works released, marriages, divorces, children born, deaths, plus "late bloomers" whose first big milestone came later. Dates come from Wikidata via `scripts/events.py` and `scripts/build_events.py` into `events.json` (loaded only on that tab).
 - **Compare:** any two people side by side (birth, age, birthplace, height, scores, views, awards, offices, schools, marriages, kids), what they have in common, the age gap, and the shortest chain of links between their Wikipedia articles. Shareable links like `#compare?a=Q76&b=Q26876`.
-- **Higher or Lower:** pick the more famous, taller, older, more-read or more-translated of two people; streaks and best scores are kept in your browser. Easy, Medium and Hard use the top 400, top 2,000 or everyone with a photo.
 - **Explore:** filter all ~12,800 people by kind of famous (actors, athletes, musicians, politicians, writers,
   business, science, infamous and more), state, city, school, religion, gender, orientation, star sign, weekday,
   award (EGOT, Oscar, Nobel, Hall of Fame...), politics, living or dead and nationality, with breakdown charts.
