@@ -91,6 +91,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mute);font
 .cmp .cl{color:var(--mute);font-size:13px}.cmp .win{font-weight:700}
 .cmp>div:nth-child(n+4){border-top:1px solid var(--grid);padding-top:7px}
 @media (max-width:560px){.cmp{grid-template-columns:minmax(70px,max-content) minmax(0,1fr) minmax(0,1fr);gap:6px 8px;font-size:13px}.hl{gap:8px}}
+.ctl.tight{gap:10px;margin:4px 0 8px}.ctl.tight label{font-size:12px;margin-bottom:2px}.ctl.tight input{min-height:32px;padding:4px 8px;font-size:14px;min-width:0}.ctl.tight .seg button,.ctl.tight button.ghost{min-height:32px;padding:4px 10px;font-size:14px}
 </style>
 </head>
 <body>
@@ -363,25 +364,22 @@ async function loadWM(){
 }
 function vNet(){
   lists();
-  const zb='background:rgba(255,255,255,.9);color:#191919;border:0;border-radius:8px;width:36px;height:36px;font-size:18px;cursor:pointer';
+  const zb='background:rgba(255,255,255,.9);color:#191919;border:0;border-radius:7px;width:30px;height:30px;font-size:16px;cursor:pointer;line-height:1';
   $('#app').innerHTML=`<section class="card"><h2>The Wikipedia map</h2>
-  <p class="sub">The faint dots are the 200,000 most important Wikipedia articles: countries, wars, sports, music, science. Articles that link to each other pull together, so the map sorts itself into continents. The bright dots are the people on this site, sitting among the topics their articles link to. Scroll or pinch to zoom, drag to move, click a person to see who they link to. <a href="https://zachzc3.github.io/wikipedia-map/" target="_blank" rel="noopener">Explore the full map</a></p>
-  <div class="ctl" id="nctl">
-   <div><label>Find someone</label><input id="nfind" list="dlNet" placeholder="Name" style="width:220px"></div>
-   <div><label>Color people by</label><div class="seg" id="ncol">${[['cat','Kind of famous'],['comm','Wikipedia continent']].map(([k,l])=>`<button data-c="${k}" aria-pressed="${WCOL===k}">${l}</button>`).join('')}</div></div>
+  <p class="sub">Every person here, placed among the 200,000 most important Wikipedia articles (faint dots), next to the topics their articles link to. Click a person to see who they link to. <a href="https://zachzc3.github.io/wikipedia-map/" target="_blank" rel="noopener">Full map</a></p>
+  <div class="ctl tight" id="nctl">
+   <div><label>Find someone</label><input id="nfind" list="dlNet" placeholder="Name" style="width:160px"></div>
+   <div><label>Color by</label><div class="seg" id="ncol">${[['cat','Kind of famous'],['comm','Continent']].map(([k,l])=>`<button data-c="${k}" aria-pressed="${WCOL===k}">${l}</button>`).join('')}</div></div>
    <div><label>Layout</label><div class="seg" id="nlay"><button data-l="a" aria-pressed="${!WM||WM.D.layout!=='b'}" title="Each continent laid out on its own; dot size = importance">Continents</button><button data-l="b" aria-pressed="${!!WM&&WM.D.layout==='b'}" title="One pass over the whole map; dot size = how many articles link to it">Connected</button></div></div>
-   <div><label>Wikipedia race: from</label><input id="nfrom" list="dlNet" placeholder="e.g. Ben Stiller" style="width:170px"></div>
-   <div><label>to</label><input id="nto" list="dlNet" placeholder="e.g. Napoleon" style="width:170px"></div>
-   <button class="ghost" id="nrace">Find the shortest path</button>
-   <button class="ghost" id="nreset">Reset view</button>
+   <div><label>Wikipedia race</label><div style="display:flex;gap:6px;align-items:center"><input id="nfrom" list="dlNet" placeholder="From, e.g. Ben Stiller" style="width:min(150px,32vw)"><span class="note">→</span><input id="nto" list="dlNet" placeholder="To, e.g. Napoleon" style="width:min(150px,32vw)"><button class="ghost" id="nrace">Go</button></div></div>
   </div>
-  <p id="nrout" class="sub"></p>
-  <div id="nwrap" style="position:relative;height:min(76vh,800px);border-radius:10px;overflow:hidden;background:#0c0f16;touch-action:none">
+  <p id="nrout" class="sub" style="margin:0 0 6px"></p>
+  <div id="nwrap" style="position:relative;height:min(58vh,540px);border-radius:10px;overflow:hidden;background:#0c0f16;touch-action:none">
    <canvas id="ncan" style="width:100%;height:100%;display:block;cursor:grab"></canvas>
    <div id="ntip" style="position:absolute;pointer-events:none;background:#fff;color:#191919;border-radius:8px;padding:6px 9px;font-size:13px;display:none;max-width:270px;box-shadow:0 2px 12px rgba(0,0,0,.3)"></div>
-   <div style="position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px"><button id="nzin" aria-label="Zoom in" style="${zb}">+</button><button id="nzout" aria-label="Zoom out" style="${zb}">−</button></div>
-   <div id="nleg" style="position:absolute;left:10px;bottom:10px;background:rgba(12,15,22,.75);color:#eee;border-radius:8px;padding:6px 10px;font-size:12px;max-width:70%;pointer-events:none"></div>
+   <div style="position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px"><button id="nzin" aria-label="Zoom in" style="${zb}">+</button><button id="nzout" aria-label="Zoom out" style="${zb}">−</button><button id="nreset" aria-label="Reset view" title="Reset view" style="${zb};font-size:15px">⟲</button></div>
   </div>
+  <div id="nleg" class="note" style="margin-top:6px;line-height:1.7"></div>
   <div id="nsel" style="margin-top:12px"></div>
   </section>
   <section class="card"><h2>Which corners of Wikipedia famous people live in</h2><p class="sub">The map's continents are communities of articles that link to each other far more than to the rest, found by the Leiden algorithm and named after their most central articles. Tap one to fly there.</p><div id="ncomms" class="grid2"></div></section>
@@ -418,7 +416,7 @@ function netInit(){
   window.onresize=()=>{if($('#ncan'))WV.resize()};
   $('#nzin').onclick=()=>WV.zoom(1.6);$('#nzout').onclick=()=>WV.zoom(1/1.6);
   $('#nreset').onclick=()=>{WSEL=null;WPATH=null;$('#nsel').innerHTML='';$('#nrout').textContent='';WV.redraw();WV.fly(500,500,WV.k0)};
-  const legend=()=>{$('#nleg').innerHTML=WCOL==='cat'?Object.keys(CATN).map(k=>`<span style="white-space:nowrap;margin-right:10px"><i class="dot" style="background:${CATC[k]}"></i> ${CATN[k]}</span>`).join(' '):'People colored by the Wikipedia continent they sit in. Grey dots are other articles.'};
+  const legend=()=>{$('#nleg').innerHTML=WCOL==='cat'?Object.keys(CATN).map(k=>`<span style="white-space:nowrap;margin-right:8px"><i class="dot" style="background:${CATC[k]};width:8px;height:8px"></i> ${CATN[k]}</span>`).join(' '):'People colored by the Wikipedia continent they sit in. Grey dots are other articles.'};
   legend();
   $$('#ncol button').forEach(b=>b.onclick=()=>{WCOL=b.dataset.c;$$('#ncol button').forEach(x=>x.setAttribute('aria-pressed',x===b));legend();WV.redraw()});
   $$('#nlay button').forEach(b=>b.onclick=async()=>{if(!await WikiMap.switchLayout(D,b.dataset.l,$('#nwrap'),b))return;$$('#nlay button').forEach(x=>x.setAttribute('aria-pressed',x===b));WV.redraw()});
