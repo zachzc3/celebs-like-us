@@ -79,6 +79,18 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 footer{max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mute);font-size:13px}
 @media (max-width:560px){h1{font-size:27px}.card{padding:16px}#map{height:460px}.dh .ph{width:84px;height:84px;flex-basis:84px}.people{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
 .leaflet-popup-content{font:13px/1.45 system-ui,sans-serif;max-height:260px;overflow:auto}
+.hl{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:center;max-width:620px;margin:0 auto}
+.hlor{font-weight:700;color:var(--mute)}
+.hlc{display:flex;flex-direction:column;border:2px solid var(--grid);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--surface);text-align:left;font:inherit;color:inherit;padding:0;height:100%}
+.hlc:hover:not([disabled]){border-color:var(--ink)}.hlc[disabled]{cursor:default}
+.hlc .ph{aspect-ratio:1/1;background:var(--grid) center/cover no-repeat}
+.hlc .tx{padding:8px 10px 10px;font-size:13px;color:var(--mute);line-height:1.35}.hlc .tx b{display:block;color:var(--ink);font-size:16px}
+.hlc.ok{border-color:#2e9d5b}.hlc.no{border-color:var(--red);opacity:.75}
+.hlv{margin-top:6px;font-size:15px;font-weight:700;color:var(--ink)}
+.cmp{display:grid;grid-template-columns:minmax(90px,max-content) minmax(0,1fr) minmax(0,1fr);gap:8px 16px;font-size:14px;align-items:start}
+.cmp .cl{color:var(--mute);font-size:13px}.cmp .win{font-weight:700}
+.cmp>div:nth-child(n+4){border-top:1px solid var(--grid);padding-top:7px}
+@media (max-width:560px){.cmp{grid-template-columns:minmax(70px,max-content) minmax(0,1fr) minmax(0,1fr);gap:6px 8px;font-size:13px}.hl{gap:8px}}
 </style>
 </head>
 <body>
@@ -87,7 +99,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mute);font
 <p>Put in your birthday, where you're from, your faith, your school and more, and see which famous (and infamous) people share it. About 13,300 well-known people, mostly Americans plus the giants of history, each with a fame score, a historical impact score and an honors score.</p>
 </header>
 <nav class="tabs" aria-label="Sections">
- <a href="#birthday">Your birthday</a><a href="#me">Just like me</a><a href="#explore">Explore</a><a href="#lists">Lists</a><a href="#map">Map</a><a href="#wikimap">Wikipedia map</a><a href="#religion">Religion</a><a href="#schools">Schools</a><a href="#states">By state</a><a href="#records">Records</a><a href="#about">About the data</a>
+ <a href="#birthday">Your birthday</a><a href="#me">Just like me</a><a href="#age">At your age</a><a href="#compare">Compare</a><a href="#game">Higher or Lower</a><a href="#explore">Explore</a><a href="#lists">Lists</a><a href="#map">Map</a><a href="#wikimap">Wikipedia map</a><a href="#religion">Religion</a><a href="#schools">Schools</a><a href="#states">By state</a><a href="#records">Records</a><a href="#about">About the data</a>
 </nav>
 <main id="app"><div class="card">Loading 13,300 famous people…</div></main>
 <footer>Data: <a href="https://www.wikidata.org/">Wikidata</a> (CC0), pulled December 2026; historical impact uses <a href="https://github.com/athalhammer/danker">danker</a> Wikipedia PageRank (CC BY-SA 3.0, A. Thalhammer); plus a small hand-checked list of hometowns, team loyalties and political endorsements. Some facts may be missing or out of date.</footer>
@@ -193,7 +205,7 @@ function openP(p){
   ].filter(Boolean);
   $('#dlgBody').innerHTML=`<button class="close" aria-label="Close">×</button><div class="dh"><div class="ph" ${u?`style="background-image:url('${u}')"`:''}></div><div><h2>${esc(p.n)}</h2><div class="sub">${esc(p.d)}</div>${p.c.map(c=>`<span class="tag ${c==='inf'?'inf':''}">${CATN[c]}</span>`).join('')}</div></div>
   <dl class="kv">${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>
-  <p class="note" style="margin-top:14px"><a href="https://en.wikipedia.org/wiki/Special:GoToLinkedPage/enwiki/${p.id}" target="_blank" rel="noopener">Wikipedia</a> · <a href="https://www.wikidata.org/wiki/${p.id}" target="_blank" rel="noopener">Wikidata (fix a fact)</a></p>`;
+  <p class="note" style="margin-top:14px"><a href="https://en.wikipedia.org/wiki/Special:GoToLinkedPage/enwiki/${p.id}" target="_blank" rel="noopener">Wikipedia</a> · <a href="https://www.wikidata.org/wiki/${p.id}" target="_blank" rel="noopener">Wikidata (fix a fact)</a> · <a href="#compare?a=${p.id}" onclick="document.getElementById('dlg').close()">Compare with someone</a></p>`;
   $('#dlg').showModal();
 }
 const ftin=cm=>{const i=Math.round(cm/2.54);return `${Math.floor(i/12)}′${i%12}″`};
@@ -447,7 +459,216 @@ function netSelect(k){
 }
 
 /* ---------- routing ---------- */
-const VIEWS={birthday:vBirthday,me:vMe,explore:vExplore,lists:vLists,map:vMap,wikimap:vNet,religion:vReligion,schools:vSchools,states:vStates,records:vRecords,about:vAbout};
+/* ---------- At your age: what famous people did at a given age ---------- */
+let EVX=null;
+const EVT={a:['Won a major award','won'],o:['Took office','took office'],t:['Made the TIME100 for the first time','TIME100'],f:['Founded something','founded'],w:['A famous work came out','came out'],m:['Got married','married'],k:['Had a child','had a child'],d:['Got divorced','divorced'],x:['Died','died']};
+async function loadEV(){
+  if(EVX)return EVX;
+  const ev=await fetch('events.json').then(r=>{if(!r.ok)throw new Error('events.json '+r.status);return r.json()});
+  const A=new Map(), first=new Map(); // age -> [{p,t,text,d}], person -> first big milestone {age,text}
+  const put=(age,p,t,text,d)=>{if(age==null||isNaN(age)||age<0||age>115)return;(A.get(age)||A.set(age,[]).get(age)).push({p,t,text,d});
+    if('aotf'.includes(t)){const f=first.get(p);if(!f||age<f.age)first.set(p,{age,t,text,d})}};
+  const ageOf=(p,d)=>d.length>=10&&!p.yo?ageAt(p.b,new Date(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10))):+d.slice(0,4)-p.y;
+  for(const p of P){
+    for(const e of ev[p.id]||[])put(ageOf(p,e[0]),p,e[1],e[2],e[0]);
+    for(const s of p.sp||[]){const nm=s[0]==='?'?'':s[0];if(s[1])put(s[1]-p.y,p,'m',nm,String(s[1]));if(s[2]&&s[3]==='d')put(s[2]-p.y,p,'d',nm,String(s[2]))}
+    if(p.t1)put(p.t1[0]-p.y,p,'t','',String(p.t1[0]));
+    if(p.x){const [y,m,d]=pd(p.x);put(p.yo||y<1000?y-p.y:ageAt(p.b,new Date(y,m-1,d)),p,'x','',p.x)}
+  }
+  EVX={A,first};return EVX;
+}
+let AGE=null, AGECAT='';
+function vAge(){
+  const mine=MYB?ageAt(MYB,TODAY):null; if(AGE==null)AGE=mine??30;
+  $('#app').innerHTML=`<section class="card"><h2>At your age</h2><p class="sub">What famous people had done by the age you are now: who won their first Oscar, took office, got married, started a company, or was gone already.</p>
+   <div class="ctl"><div><label>Your birthday</label><input type="date" id="abd" value="${esc(MYB||'')}"></div>
+    <div><label>Age</label><div style="display:flex;gap:6px;align-items:center"><button class="ghost" id="adn" aria-label="One year younger">−</button><input type="number" id="aage" min="1" max="110" value="${AGE}" style="width:80px"><button class="ghost" id="aup" aria-label="One year older">+</button></div></div>
+    <div><label>Kind of famous</label><select id="acat"><option value="">Everyone</option>${Object.entries(CATN).map(([k,v])=>`<option value="${k}" ${AGECAT===k?'selected':''}>${esc(v)}</option>`).join('')}</select></div></div>
+   <div id="ahead"></div></section><div id="aout"><section class="card">Loading life events…</section></div>`;
+  const go=()=>{const a=Math.max(1,Math.min(110,parseInt($('#aage').value)||1));AGE=a;$('#aage').value=a;ageRun()};
+  $('#abd').onchange=()=>{const v=$('#abd').value;if(!v)return;MYB=v;try{localStorage.setItem('cjlu_b',v)}catch(e){};$('#aage').value=ageAt(v,TODAY);go()};
+  $('#aage').onchange=go;$('#adn').onclick=()=>{$('#aage').value=AGE-1;go()};$('#aup').onclick=()=>{$('#aage').value=AGE+1;go()};
+  $('#acat').onchange=()=>{AGECAT=$('#acat').value;ageRun()};
+  loadEV().then(ageRun).catch(e=>{$('#aout').innerHTML=`<section class="card">Could not load life events: ${esc(e.message)}</section>`});
+}
+function ageRun(){
+  if(!EVX||!$('#aout'))return;
+  const a=AGE, mine=MYB?ageAt(MYB,TODAY):null, ok=p=>!AGECAT||p.c.includes(AGECAT);
+  $('#ahead').innerHTML=`<div class="big">${mine===a?`You're ${a}.`:`Age ${a}`}</div><p class="sub" style="margin:0">${mine===a?'Here is what famous people were doing at your age.':mine!=null?`You're ${mine}; this is ${a>mine?a-mine+' year'+(a-mine===1?'':'s')+' ahead':mine-a+' year'+(mine-a===1?'':'s')+' back'}.`:'Put in your birthday to start at your own age.'}</p>`;
+  const ev=(EVX.A.get(a)||[]).filter(e=>ok(e.p));
+  const by=t=>{const m=new Map();for(const e of ev)if(e.t===t){if(!m.has(e.p))m.set(e.p,[]);m.get(e.p).push(e)}return m};
+  const yr=d=>yf(+String(d).slice(0,4));
+  const line={a:l=>l.map(e=>esc(e.text)+' · '+yr(e.d)).join('<br>'),o:l=>l.map(e=>esc(e.text)+' · '+yr(e.d)).join('<br>'),t:l=>'TIME100 '+yr(l[0].d),f:l=>l.map(e=>'Founded '+esc(e.text)+' · '+yr(e.d)).join('<br>'),
+    w:l=>l.slice(0,3).map(e=>'<i>'+esc(e.text)+'</i> · '+yr(e.d)).join('<br>'),m:l=>l.map(e=>(e.text?'Married '+esc(e.text):'Married')+' · '+yr(e.d)).join('<br>'),
+    k:l=>l.map(e=>(e.text?esc(e.text)+' born':'A child born')+' · '+yr(e.d)).join('<br>'),d:l=>l.map(e=>(e.text?'Divorced '+esc(e.text):'Divorced')+' · '+yr(e.d)).join('<br>'),x:l=>'Died · '+yr(l[0].d)};
+  const secs=[];
+  for(const t of ['a','o','t','f','w','m','k','d','x']){
+    const m=by(t);if(!m.size)continue;
+    const list=[...m.keys()].sort(byFame);
+    secs.push(`<section class="card"><h3 style="margin-top:0">${EVT[t][0]} at ${a} <span class="note">(${fmt(list.length)})</span></h3>${grid(list,12,p=>'<br><span class="note">'+line[t](m.get(p))+'</span>')}</section>`);
+  }
+  // late bloomers: famous people whose first big milestone (major award, office, TIME100, founding) came after this age
+  const late=[];for(const [p,f] of EVX.first)if(f.age>a&&ok(p)&&(p.alive||pd(p.x)[0]-p.y>a))late.push(p);
+  late.sort(byFame);
+  if(late.length)secs.push(`<section class="card"><h3 style="margin-top:0">Hadn't done it yet at ${a} <span class="note">(late bloomers)</span></h3><p class="sub">Their first major award, office, TIME100 or company came later.</p>${grid(late,12,p=>{const f=EVX.first.get(p);return `<br><span class="note">First: ${esc(f.t==='t'?'TIME100':f.t==='f'?'founded '+f.text:f.text)} at ${f.age}</span>`})}</section>`);
+  $('#aout').innerHTML=secs.join('')||`<section class="card">No dated events at age ${a}${AGECAT?' for '+esc(CATN[AGECAT]):''}.</section>`;
+  $('#aout').insertAdjacentHTML('beforeend',`<p class="note">Ages come from Wikidata dates. When only the year is known (most awards, works and companies), the age is the year minus their birth year, so it can be one year off. Children count only when the child has their own Wikidata entry.</p>`);
+}
+
+/* ---------- Higher or Lower ---------- */
+const HLM={
+  fame:{q:"Who's more famous?",v:p=>p.fs,s:p=>`${r0(p.fs)} / 100 fame`,ok:p=>true,gap:(a,b)=>Math.abs(a-b)>=4},
+  buzz:{q:"Who gets more Wikipedia readers right now?",v:p=>p.v,s:p=>`${fmt(p.v)} views in a typical 60 days`,ok:p=>p.v>0,gap:(a,b)=>Math.max(a,b)/Math.min(a,b)>=1.25},
+  tall:{q:"Who's taller?",v:p=>p.h,s:p=>`${ftin(p.h)} (${p.h} cm)`,ok:p=>p.h>0,gap:(a,b)=>Math.abs(a-b)>=3},
+  old:{q:"Who was born first?",v:p=>-(p.y*372+p.m*31+p.dd),s:p=>`Born ${MO[p.m-1]} ${p.dd}, ${yf(p.y)}`,ok:p=>!p.yo&&p.m,gap:(a,b)=>Math.abs(a-b)>=200},
+  lang:{q:"Whose Wikipedia article is in more languages?",v:p=>p.s,s:p=>`${p.s} languages`,ok:p=>p.s>0,gap:(a,b)=>Math.max(a,b)/Math.min(a,b)>=1.15},
+};
+const HLD={easy:['Easy',400],med:['Medium',2000],hard:['Hard',1e9]};
+let HL={mode:'fame',diff:'easy',pair:null,streak:0,done:false};
+function hlBest(){try{return +localStorage.getItem(`cjlu_hl_${HL.mode}_${HL.diff}`)||0}catch(e){return 0}}
+function vGame(){
+  $('#app').innerHTML=`<section class="card"><h2>Higher or Lower</h2><p class="sub">Two famous people. Pick the right one and keep your streak going.</p>
+   <div class="ctl"><div><label>Question</label><select id="hlm">${Object.entries(HLM).map(([k,m])=>`<option value="${k}" ${HL.mode===k?'selected':''}>${esc(m.q)}</option>`).join('')}</select></div>
+    <div><label>Who's in it</label><div class="seg" id="hld">${Object.entries(HLD).map(([k,d])=>`<button data-d="${k}" aria-pressed="${HL.diff===k}" title="${k==='hard'?'Everyone with a photo':'Top '+fmt(d[1])+' by fame'}">${d[0]}</button>`).join('')}</div></div></div>
+   <div id="hlq" class="big" style="text-align:center;margin:10px 0 14px"></div><div id="hlb"></div>
+   <div id="hlf" style="text-align:center;margin-top:14px;min-height:40px"></div></section>`;
+  $('#hlm').onchange=()=>{HL.mode=$('#hlm').value;HL.streak=0;hlNext()};
+  $$('#hld button').forEach(b=>b.onclick=()=>{HL.diff=b.dataset.d;$$('#hld button').forEach(x=>x.setAttribute('aria-pressed',x===b));HL.streak=0;hlNext()});
+  hlNext();
+}
+function hlPool(){const m=HLM[HL.mode];return P.filter(p=>p.img&&m.ok(p)).sort(byFame).slice(0,HLD[HL.diff][1])}
+function hlNext(keep){
+  const m=HLM[HL.mode],pool=hlPool();HL.done=false;
+  let a=keep||pool[Math.floor(Math.random()*pool.length)],b=null;
+  for(let i=0;i<200&&!b;i++){const c=pool[Math.floor(Math.random()*pool.length)];if(c!==a&&m.gap(m.v(a),m.v(c)))b=c}
+  if(!b){a=pool[0];b=pool[1]}
+  HL.pair=Math.random()<.5?[a,b]:[b,a];hlDraw();
+}
+function hlDraw(){
+  const m=HLM[HL.mode],[a,b]=HL.pair,win=m.v(a)>m.v(b)?a:b;
+  $('#hlq').textContent=m.q;
+  const one=p=>{const u=img(p,400),cls=HL.done?(p===win?'ok':'no'):'';
+    return `<button class="hlc ${cls}" data-hl="${p.id}" ${HL.done?'disabled':''}><div class="ph" ${u?`style="background-image:url('${u}')"`:''}></div><div class="tx"><b>${esc(p.n)}</b>${esc(short(p))}${HL.done?`<div class="hlv">${esc(m.s(p))}</div>`:''}</div></button>`};
+  $('#hlb').innerHTML=`<div class="hl">${one(a)}<div class="hlor">or</div>${one(b)}</div>`;
+  $$('#hlb [data-hl]').forEach(el=>el.onclick=e=>{e.stopPropagation();hlPick(BYID[el.dataset.hl])});
+  const best=hlBest();
+  $('#hlf').innerHTML=`<span class="note">Streak <b style="color:var(--ink);font-size:16px">${HL.streak}</b> · best ${best}</span>`;
+}
+function hlPick(p){
+  if(HL.done)return;const m=HLM[HL.mode],[a,b]=HL.pair,win=m.v(a)>m.v(b)?a:b;HL.done=true;
+  const right=p===win;if(right)HL.streak++;
+  const best=Math.max(hlBest(),HL.streak);try{localStorage.setItem(`cjlu_hl_${HL.mode}_${HL.diff}`,best)}catch(e){}
+  hlDraw();
+  const n=HL.streak;
+  $('#hlf').innerHTML=right?`<div style="font-weight:700;color:#2e9d5b;margin-bottom:8px">Right! Streak ${n}${n===best&&n>1?' · new best':''}</div><button class="btn" id="hlgo">Next</button>`
+    :`<div style="font-weight:700;color:var(--red);margin-bottom:8px">Not quite. Your streak: ${n} · best ${best}</div><button class="btn" id="hlgo">Play again</button> <button class="ghost" id="hlsh">Copy my score</button> <span class="note" id="hlshm"></span>`;
+  $('#hlgo').onclick=()=>{if(!right)HL.streak=0;hlNext(right?win:null)};$('#hlgo').focus();
+  if($('#hlsh'))$('#hlsh').onclick=()=>{const t=`I got ${n} in a row on "${m.q}" (${HLD[HL.diff][0]}) at Celebrities Are Just Like Us: ${location.origin+location.pathname}#game`;
+    navigator.clipboard.writeText(t).then(()=>$('#hlshm').textContent='Copied',()=>$('#hlshm').textContent=t)};
+}
+
+/* ---------- Compare two people ---------- */
+let NAMEIX=null;
+function nameIx(){if(NAMEIX)return NAMEIX;NAMEIX=new Map();for(const p of P.slice().sort((a,b)=>a.fs-b.fs))NAMEIX.set(p.lc,p);return NAMEIX}
+function vCompare(){
+  const qs=new URLSearchParams(location.hash.split('?')[1]||''),A=BYID[qs.get('a')],B=BYID[qs.get('b')];
+  const pairs=[['Barack Obama','Donald Trump'],['Taylor Swift','Beyoncé'],['Albert Einstein','Isaac Newton'],['Michael Jordan','LeBron James'],['Steve Jobs','Bill Gates'],['Marilyn Monroe','Audrey Hepburn']]
+    .map(x=>x.map(n=>nameIx().get(n.toLowerCase()))).filter(x=>x[0]&&x[1]);
+  const top=P.slice().sort(byFame).slice(0,4000).map(p=>p.n);
+  $('#app').innerHTML=`<section class="card"><h2>Compare two people</h2><p class="sub">Side by side: where they're from, how tall, how famous, what they won, what they have in common, and how their Wikipedia articles connect.</p>
+   <div class="ctl"><div><label>First person</label><input id="ca" list="dlCmp" value="${esc(A?A.n:'')}" placeholder="e.g. Barack Obama"></div><button class="ghost" id="cswap" title="Swap" aria-label="Swap">⇄</button>
+    <div><label>Second person</label><input id="cb" list="dlCmp" value="${esc(B?B.n:'')}" placeholder="e.g. Taylor Swift"></div><button class="btn" id="cgo">Compare</button><button class="ghost" id="crand">Random pair</button></div>
+   <datalist id="dlCmp">${top.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+   <div class="chips">${pairs.map(([x,y])=>`<button class="chip" data-ca="${x.id}" data-cb="${y.id}">${esc(x.n)} vs ${esc(y.n)}</button>`).join('')}</div></section><div id="cout"></div>`;
+  const find=v=>{v=v.trim().toLowerCase();if(!v)return null;const ix=nameIx();if(ix.has(v))return ix.get(v);let best=null;for(const p of P)if(p.lc.includes(v)&&(!best||p.fs>best.fs))best=p;return best};
+  const go=(a,b)=>{location.hash=`compare?a=${a?a.id:''}&b=${b?b.id:''}`};
+  $('#cgo').onclick=()=>{const a=find($('#ca').value),b=find($('#cb').value);if(!a||!b){$('#cout').innerHTML=`<section class="card">Couldn't find ${!a?'the first':'the second'} person. Try a fuller name.</section>`;return}go(a,b)};
+  [$('#ca'),$('#cb')].forEach(el=>el.addEventListener('keydown',e=>{if(e.key==='Enter')$('#cgo').click()}));
+  $('#cswap').onclick=()=>{const x=$('#ca').value;$('#ca').value=$('#cb').value;$('#cb').value=x;if(A&&B)go(B,A)};
+  $('#crand').onclick=()=>{const t=P.slice().sort(byFame).slice(0,1500).filter(p=>p.img);go(t[Math.floor(Math.random()*t.length)],t[Math.floor(Math.random()*t.length)])};
+  $$('[data-ca]').forEach(b=>b.onclick=()=>go(BYID[b.dataset.ca],BYID[b.dataset.cb]));
+  if(A&&B)cmpRun(A,B);else if(A)$('#cb').focus();
+}
+function cmpRun(A,B){
+  const yrs=(p,q)=>{const d=(new Date(q.y,(q.m||1)-1,q.dd||1)-new Date(p.y,(p.m||1)-1,p.dd||1))/(365.2425*864e5);return d};
+  const born=p=>p.yo?yf(p.y):`${MO[p.m-1]} ${p.dd}, ${yf(p.y)}<br><span class="note">a ${WD[p.wd]}</span>`;
+  const lifeAge=p=>p.alive?`${p.age}`:(()=>{const [y,m,d]=pd(p.x);return `Died ${yf(y)}, age ${p.yo||y<1000?'about '+(y-p.y):ageAt(p.b,new Date(y,m-1,d))}`})();
+  const offs=p=>(p.of||[]).map(o=>OFFN[o]?OFFN[o][0]:o).join(', ');
+  const schools=p=>(p.edu||[]).filter(e=>eduLevel(e)!=='p').slice(0,3).map(e=>esc(e[0])).join('<br>');
+  const num=(fa,fb,f)=>{const a=fa,b=fb;if(a==null||b==null||a===b)return ['',''];return a>b?['win','']:['','win']};
+  const rows=[ // [label, valueA, valueB, numericA, numericB]
+    ['Born',born(A),born(B)],
+    ['Age',lifeAge(A),lifeAge(B)],
+    ['Birthplace',esc(place(A.bp)||'—'),esc(place(B.bp)||'—')],
+    (A.rp!=null||B.rp!=null)&&['Grew up',esc(place(A.rp)||place(A.bp)||'—'),esc(place(B.rp)||place(B.bp)||'—')],
+    ['Sign',A.z==null?'—':ZOD[A.z][1]+' '+ZOD[A.z][0],B.z==null?'—':ZOD[B.z][1]+' '+ZOD[B.z][0]],
+    ['Chinese zodiac · generation',`${czod(A.y)} · ${gen(A.y)}`,`${czod(B.y)} · ${gen(B.y)}`],
+    (A.h||B.h)&&['Height',A.h?`${ftin(A.h)} (${A.h} cm)`:'—',B.h?`${ftin(B.h)} (${B.h} cm)`:'—',A.h,B.h],
+    ['Fame score',`${r0(A.fs)} / 100`,`${r0(B.fs)} / 100`,A.fs,B.fs],
+    ['Historical impact',`${h1(A.hi)} / 100`,`${h1(B.hi)} / 100`,A.hi,B.hi],
+    ['Honors & offices',`${A.ip||0} points`,`${B.ip||0} points`,A.ip||0,B.ip||0],
+    (A.v||B.v)&&['Wikipedia views',A.v?fmt(A.v)+' <span class="note">typical 60 days</span>':'—',B.v?fmt(B.v)+' <span class="note">typical 60 days</span>':'—',A.v||0,B.v||0],
+    ['Wikipedia languages',A.s,B.s,A.s,B.s],
+    (A.a||B.a)&&['Awards',esc((A.a||[]).join(', ')||'—'),esc((B.a||[]).join(', ')||'—')],
+    (A.of||B.of)&&['Offices',esc(offs(A)||'—'),esc(offs(B)||'—')],
+    (A.t1||B.t1)&&['TIME100',A.t1?A.t1.join(', '):'—',B.t1?B.t1.join(', '):'—',(A.t1||[]).length,(B.t1||[]).length],
+    (A.nw||B.nw)&&['Net worth',A.nw?`$${A.nw} billion`:'—',B.nw?`$${B.nw} billion`:'—',A.nw||0,B.nw||0],
+    (A.rel||B.rel)&&['Religion',esc((A.rel||[]).join(', ')||'—'),esc((B.rel||[]).join(', ')||'—')],
+    (A.pl||B.pl)&&['Politics',A.pl?(A.pl[0]==='D'?'Democrat':'Republican'):'—',B.pl?(B.pl[0]==='D'?'Democrat':'Republican'):'—'],
+    (A.edu||B.edu)&&['Schools',schools(A)||'—',schools(B)||'—'],
+    ['Marriages',A.nm,B.nm,A.nm,B.nm],
+    (A.k!=null||B.k!=null)&&['Kids',A.k??'—',B.k??'—',A.k??null,B.k??null],
+    ['Kind of famous',A.c.map(c=>CATN[c]).join(', '),B.c.map(c=>CATN[c]).join(', ')],
+  ].filter(Boolean);
+  // what they share
+  const same=[];
+  const S=(cond,t)=>{if(cond)same.push(t)};
+  S(!A.yo&&!B.yo&&A.m===B.m&&A.dd===B.dd,`Same birthday: ${MO[A.m-1]} ${A.dd}`);
+  S(A.y===B.y,`Born the same year (${yf(A.y)})`);
+  S(A.wd!=null&&A.wd===B.wd,`Both born on a ${WD[A.wd]}`);
+  S(A.z!=null&&A.z===B.z,`Both ${ZOD[A.z]?.[0]}s`);
+  S(czod(A.y)===czod(B.y)&&A.y!==B.y,`Both born in the Year of the ${czod(A.y)}`);
+  S(gen(A.y)===gen(B.y)&&A.y>=1901,`Both ${gen(A.y)}`);
+  S(A.bcity&&A.bcity===B.bcity,`Both born in ${esc(A.bcity)}`);
+  S(A.bst&&A.bst===B.bst&&A.bcity!==B.bcity,`Both born in ${esc(A.bst)}`);
+  S(A.bco&&A.bco===B.bco&&!A.bst,`Both born in ${esc(A.bco)}`);
+  S(A.rst&&A.rst===B.rst&&A.rst!==A.bst,`Both grew up in ${esc(A.rst)}`);
+  const sa=new Set((A.edu||[]).map(e=>e[0]));for(const e of B.edu||[])S(sa.has(e[0]),`Both went to ${esc(e[0])}`);
+  for(const r of A.rf||[])S((B.rf||[]).includes(r),`Both ${esc(r)}`);
+  S(A.pl&&B.pl&&A.pl[0]===B.pl[0],`Both ${A.pl&&A.pl[0]==='D'?'Democrats':'Republicans'}`);
+  for(const a of A.a||[])S((B.a||[]).includes(a),`Both won ${a==='Hall of Fame'?'a Hall of Fame induction':a==='Walk of Fame'?'a Walk of Fame star':a==='Kennedy Center Honors'?'Kennedy Center Honors':'a'+(/^[AEIOU]/.test(a)?'n ':' ')+a}`);
+  for(const o of A.of||[])S((B.of||[]).includes(o)&&OFFN[o],`Both served as ${OFFN[o]?.[0]}`);
+  for(const y of A.t1||[])S((B.t1||[]).includes(y),`Both on the TIME100 in ${y}`);
+  for(const c of A.c)S(B.c.includes(c),`Both ${CATN[c]}`);
+  S(A.h&&B.h&&Math.abs(A.h-B.h)<=1,`Same height (${ftin(A.h)})`);
+  S(A.nm&&A.nm===B.nm,`Both married ${A.nm===1?'once':A.nm===2?'twice':A.nm+' times'}`);
+  S(A.k!=null&&A.k===B.k&&A.k>0,`Both have ${A.k} kid${A.k===1?'':'s'}`);
+  // age gap and overlap
+  const gap=yrs(A,B),older=gap>0?A:B,younger=gap>0?B:A,g=Math.abs(gap);
+  const gapTxt=A===B?'':g<1/12?`${esc(A.n)} and ${esc(B.n)} were born within weeks of each other.`:`${esc(older.n)} is ${g<1?'less than a year':Math.floor(g)+' year'+(Math.floor(g)===1?'':'s')} older${older.alive||younger.alive?'':' (by birth)'}.`;
+  const endY=p=>p.alive?TODAY.getFullYear():pd(p.x)[0];
+  const ov=Math.min(endY(A),endY(B))-Math.max(A.y,B.y);
+  const ovTxt=ov<0?`Their lives never overlapped: ${esc(older.n)} died ${-ov} year${ov===-1?'':'s'} before ${esc(younger.n)} was born.`:!older.alive?`${esc(older.n)} died when ${esc(younger.n)} was ${endY(older)-younger.y}.`:'';
+  const hd=p=>{const u=img(p,300);return `<button class="pc" data-id="${p.id}" style="width:min(220px,100%);margin:0 auto"><div class="ph" ${u?`style="background-image:url('${u}')"`:''}>${u?'':esc(initials(p.n))}</div><div class="tx"><b>${esc(p.n)}</b>${esc(short(p))}</div></button>`};
+  $('#cout').innerHTML=`<section class="card"><div class="cmp"><div></div><div>${hd(A)}</div><div>${hd(B)}</div>
+     ${rows.map(r=>{const [ca,cb]=r.length>3?num(r[3],r[4]):['',''];return `<div class="cl">${r[0]}</div><div class="${ca}">${r[1]}</div><div class="${cb}">${r[2]}</div>`}).join('')}</div>
+     <p class="note" style="margin-top:10px">Bold = higher of the two.</p></section>
+   <section class="card"><h3 style="margin-top:0">What they have in common</h3>${same.length?`<div class="chips">${same.map(s=>`<span class="chip" style="cursor:default">${s}</span>`).join('')}</div>`:'<p class="sub">Not much on record.</p>'}
+     <p style="margin:12px 0 0">${gapTxt} ${ovTxt}</p></section>
+   <section class="card"><h3 style="margin-top:0">How their Wikipedia articles connect</h3><div id="cpath" class="sub">Checking Wikipedia links…</div></section>`;
+  loadWM().then(()=>{
+    const el=$('#cpath');if(!el)return;
+    if(WM.at[A.i]<0||WM.at[B.i]<0){el.textContent='One of them isn\'t on the Wikipedia map, so there is no link path to show.';return}
+    const ab=WM.out[A.i].includes(B.i),ba=WM.out[B.i].includes(A.i);
+    const p=netPath(A.i,B.i,true)||netPath(A.i,B.i,false);
+    let t=ab&&ba?`Their articles link to each other directly.`:ab?`${esc(A.n)}'s article links straight to ${esc(B.n)}'s.`:ba?`${esc(B.n)}'s article links straight to ${esc(A.n)}'s.`:'';
+    if(p&&p.length>2)t+=`${t?' ':''}Shortest chain through famous people's articles (${p.length-1} clicks):<div class="chips" style="margin-top:8px">${p.map((k,i)=>`<button class="chip" data-id="${P[k].id}">${esc(P[k].n)}</button>${i<p.length-1?'<span class="note">→</span>':''}`).join('')}</div>`;
+    else if(!p)t+=' No chain of famous people\'s articles connects them.';
+    el.innerHTML=t+` <p class="note" style="margin-top:8px"><a href="#wikimap">See them on the Wikipedia map</a></p>`;
+  }).catch(e=>{const el=$('#cpath');if(el)el.textContent='Could not load Wikipedia links: '+e.message});
+}
+/* ---------- end new features ---------- */
+const VIEWS={birthday:vBirthday,me:vMe,age:vAge,game:vGame,compare:vCompare,explore:vExplore,lists:vLists,map:vMap,wikimap:vNet,religion:vReligion,schools:vSchools,states:vStates,records:vRecords,about:vAbout};
 function route(){
   const h=(location.hash.slice(1).split('?')[0])||'birthday';
   $$('nav.tabs a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+h?'page':'false'));
