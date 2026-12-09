@@ -228,9 +228,11 @@ function scores(){
     // lasting worldwide coverage: log of language count, plus a bonus (or penalty) for how long ago they were born,
     // so people still covered everywhere generations later outrank this year's headlines
     const yrs=Math.max(15,Math.min(150,TODAY.getFullYear()-p.y));
-    p.hraw=Math.log(Math.max(1,p.s))+0.5*Math.log(yrs/70);
+    p.hraw=p.s*Math.sqrt(yrs/70);
   }
-  pctile('hraw','hi');
+  // absolute scale: 100 = the single biggest name, everyone else a fraction of that (not a percentile,
+  // which flattered anyone covered in ~80 languages)
+  const mx=Math.max(...P.map(p=>p.hraw)); for(const p of P)p.hi=100*p.hraw/mx;
 }
 const r0=x=>x==null?'—':Math.round(x);
 
@@ -302,7 +304,7 @@ function vLists(){
    <div class="ctl"><div><label>Rank by</label><div class="seg" id="lsort">${Object.entries(LSORTS).filter(([k])=>HASV||k!=='buzz').map(([k,v])=>`<button data-s="${k}" aria-pressed="${srt===k}">${v[0]}</button>`).join('')}</div></div></div>
    <div style="overflow-x:auto"><table><thead><tr><th class="n">#</th><th>Name</th><th class="n">Fame</th><th class="n">Historical impact</th><th class="n">Honors</th>${HASV?'<th class="n">Views, last 60 days</th>':''}<th>Honors &amp; offices</th></tr></thead><tbody id="lrows"></tbody></table></div>
    <button class="ghost more" id="lmore" hidden>Show more</button>
-   <p class="note">Fame and historical impact are 0–100 (higher than that share of everyone on the site). Honors is points for honors and offices. All three are explained on the About page.</p></section>`;
+   <p class="note">Fame is 0–100 (higher than that share of everyone on the site). Historical impact is 0–100 where 100 is the single biggest name (Einstein); the typical person here scores under 10. Honors is points for honors and offices. All three are explained on the About page.</p></section>`;
   let shown=0; const more=()=>{
     $('#lrows').insertAdjacentHTML('beforeend',ranked.slice(shown,shown+100).map((p,i)=>`<tr class="click" data-id="${p.id}"><td class="n">${shown+i+1}</td><td>${esc(p.n)}<br><span class="note">${esc(short(p))}</span></td><td class="n">${r0(p.fs)}</td><td class="n">${r0(p.hi)}</td><td class="n">${p.ip}</td>${HASV?`<td class="n">${p.v?fmt(p.v):'—'}</td>`:''}<td class="note">${esc(p.ib.slice(0,3).map(x=>x[0]).join(' · '))}</td></tr>`).join(''));
     shown+=100; $('#lmore').hidden=shown>=ranked.length};
@@ -320,7 +322,7 @@ function vLists(){
   for(const p of mem)if(p.bp!=null&&PL[p.bp][1]!=null)(groups.get(p.bp)||groups.set(p.bp,[]).get(p.bp)).push(p);
   for(const [pi,arr] of groups){arr.sort(byFame);arr.forEach((p,i)=>{const d=0.35*Math.sqrt(i),a=i*2.39996,ll=[PL[pi][1]+d*Math.sin(a),PL[pi][2]+d*Math.cos(a)];pts.push(ll);
     L.circleMarker(ll,{radius:5,weight:.8,color:surf,fillColor:CATC[p.c[0]],fillOpacity:.9}).bindTooltip(`<b>${esc(p.n)}</b><br>${esc(place(pi))}`,{direction:'top'}).on('click',()=>openP(p)).addTo(MAP)})}
-  if(pts.length)MAP.fitBounds(pts,{padding:[20,20],maxZoom:6});
+  if(pts.length)MAP.fitBounds(pts,{padding:[20,20],maxZoom:6,animate:false});
   $('#lleg').innerHTML=count(mem,p=>p.c[0]).map(([c,n])=>`<span><i class="dot" style="background:${CATC[c]}"></i>${CATN[c]} ${n}</span>`).join('')+`<span class="note">${fmt(mem.length-pts.length)} without a mapped birthplace</span>`;
 }
 
@@ -784,7 +786,7 @@ function vAbout(){
   <ul><li><b>Legacy:</b> how many language editions of Wikipedia have an article about them. Slow-moving, worldwide, favors people famous for a long time.</li>
   <li><b>Buzz:</b> how many times their English Wikipedia page was read in the 60 days before this data was pulled (October–December 2026). Favors who's famous right now.</li></ul>
   <p>A score of 90 means they rank above 90% of the people here. Sorting by "most famous" anywhere on the site uses this score. It's in the spirit of MIT's <a href="https://pantheon.world/">Pantheon</a> project, which also blends languages and page views.</p>
-  <p><b>Historical impact (0–100)</b> asks who the whole world still pays attention to, generations later. It's based on how many Wikipedia languages cover someone, with a bonus that grows the longer ago they were born (and a penalty for people born in the last 70 years, whose coverage hasn't stood the test of time yet). Hitler, Stalin, Einstein, Lincoln and Darwin land at the top, ahead of this year's headlines. It measures how much someone shaped the world, <i>for better or worse</i>: it isn't praise. The idea comes from MIT's Pantheon project and its Historical Popularity Index.</p>
+  <p><b>Historical impact (0–100)</b> asks who the whole world still pays attention to, generations later. It's the number of Wikipedia languages that cover someone, multiplied by a factor for how long ago they were born (the square root of years since birth over 70, so it's a bonus for people born more than 70 years ago and a penalty for anyone younger, whose coverage hasn't stood the test of time yet). The top person scores 100 and everyone else is a share of that: Einstein 100, Hitler 98, Lincoln 93, Stalin 87, Trump 78, Taylor Swift 28, Ben Stiller 17, and the typical person on the site under 10. Hitler, Stalin, Einstein, Lincoln and Darwin land at the top, ahead of this year's headlines. It measures how much someone shaped the world, <i>for better or worse</i>: it isn't praise. The idea comes from MIT's Pantheon project and its Historical Popularity Index.</p>
   <p><b>Honors &amp; offices</b> is points for things that took more than fame, added up. It's a résumé, not a verdict on history, and it leans American because U.S. offices and awards are recorded best:</p>
   <ul><li><b>Offices:</b> U.S. president 25, Pope 20, head of state or government 15 (not on top of president or pope), U.S. vice president or Supreme Court justice 12, Cabinet secretary 6, senator or governor 5, First Lady 4, big-city mayor 3, U.S. representative 2.</li>
   <li><b>Honors:</b> Nobel 12, EGOT 8 (on top of the four awards), Oscar, Pulitzer or Medal of Freedom 6, Kennedy Center Honors, Congressional Gold Medal or MacArthur 5, Emmy, Grammy, Tony, MVP or a hall of fame 3, Golden Globe or Heisman 2, Walk of Fame 1.</li>

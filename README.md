@@ -23,7 +23,7 @@ Live page: https://zachzc3.github.io/celebs-like-us/
   (English Wikipedia page views over the last 60 days, once downloaded).
 - **Historical impact (0-100):** how many Wikipedia languages cover someone, with a bonus the longer ago they were
   born, so lasting worldwide attention beats this year's headlines (Einstein, Hitler, Marx, Lenin, Lincoln top it).
-  Modeled on MIT Pantheon's Historical Popularity Index. Measures influence for better or worse, not praise.
+  Scored on an absolute scale (Einstein 100, Hitler 98, Trump 78, Ben Stiller 17, typical person under 10). Modeled on MIT Pantheon's Historical Popularity Index. Measures influence for better or worse, not praise.
 - **Honors & offices:** points for offices (president 25, head of state 15, justice 12...), honors (Nobel 12, Oscar 6...),
   TIME100 years, running or founding major companies and net worth. Each card shows the breakdown. Infamous people get none.
 - **College levels:** each college is marked undergrad or grad school (from degrees, dates, ages and school names),
