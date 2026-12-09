@@ -3,14 +3,15 @@ from curated import RAISED, FAN, POL
 import os
 def J(n):
     d=json.load(open(f'raw/{n}.json',encoding='utf-8'))
-    if os.path.exists(f'raw/{n}_x.json'):
-        x=json.load(open(f'raw/{n}_x.json',encoding='utf-8'))
-        if isinstance(d,dict): d.update(x)
-        else: d=d+x
+    for suf in ('_x','_y'):
+        if os.path.exists(f'raw/{n}{suf}.json'):
+            x=json.load(open(f'raw/{n}{suf}.json',encoding='utf-8'))
+            if isinstance(d,dict): d.update(x)
+            else: d=d+x
     return d
 def qid(u): return u.rsplit('/',1)[-1]
 L={}
-for f in ('_labels3','_labels_mul','_labels_x','_labels','_labels2'):
+for f in ('_labels3','_labels_mul','_labels_y','_labels_x','_labels','_labels2'):
     for r in J(f): L[qid(r['x']['value'])]=r['l']['value']
 def lab(v): return L.get(qid(v['value']))
 def yr(v):
@@ -67,6 +68,23 @@ for r in J('people'):
     if 'bp' in r and 'bp' not in e: e['bp']=P_(qid(r['bp']['value']))
     if 'sex' in r and 'g' not in e: e['g']=lab(r['sex'])
     if 'img' in r and 'img' not in e: e['img']=urllib.parse.unquote(r['img']['value'].rsplit('/',1)[-1])
+def jul2greg(y,m,d):
+    a=(14-m)//12; yy=y+4800-a; mm=m+12*a-3
+    jdn=d+(153*mm+2)//5+365*yy+yy//4-32083
+    a=jdn+32044; b=(4*a+3)//146097; c=a-146097*b//4; dd=(4*c+3)//1461; e=c-1461*dd//4; mm=(5*e+2)//153
+    return 100*b+dd-4800+mm//10, mm+3-12*(mm//10), e-(153*mm+2)//5+1
+BD={}
+for r in J('_bdate'):
+    p=qid(r['p']['value']); pr=int(r['pr']['value'])
+    m=re.match(r'(-?\d+)-(\d\d)-(\d\d)',r['t']['value'])
+    if not m: continue
+    if p not in BD or pr>BD[p][0]: BD[p]=(pr,int(m.group(1)),int(m.group(2)),int(m.group(3)),'Q1985786' in r['cal']['value'])
+for p,(pr,y,mo,d,jul) in BD.items():
+    e=people.get(p)
+    if not e: continue
+    # the RDF export already gives Julian-calendar dates in the Gregorian calendar, so no conversion here
+    e['b']=f'{y:04d}-{mo:02d}-{d:02d}' if y>=0 else f'-{-y:04d}-{mo:02d}-{d:02d}'
+    if pr<11: e['yo']=1
 people={k:v for k,v in people.items() if not re.match(r'^Q\d+$',v['n']) and v.get('b')}
 for v in people.values():
     v['n']={'Billie Eillish':'Billie Eilish'}.get(v['n'],v['n'])
@@ -163,8 +181,8 @@ CATS=[('inf',r'serial killer|murderer|criminal|mobster|gangster|fraudster|con ar
  ('act',r'actor|actress|stunt'),
  ('com',r'comedian|humorist|stand-up'),
  ('dir',r'film director|film producer|television producer|director|filmmaker|animator|cinematographer|showrunner|screenwriter'),
- ('pol',r'politician|governor|legislator|diplomat|judge|jurist|president|senator|statesperson|mayor|civil servant|activist'),
- ('wri',r'writer|novelist|poet|author|playwright|essayist|journalist|columnist|biographer|cartoonist|comics'),
+ ('pol',r'politician|governor|legislator|diplomat|judge|jurist|president|senator|statesperson|mayor|civil servant|activist|monarch|emperor|empress|king|queen|pharaoh|sovereign|ruler|caliph|sultan|pope|religious leader|prophet|founder of religion'),
+ ('wri',r'writer|novelist|poet|author|playwright|essayist|journalist|columnist|biographer|cartoonist|comics|philosopher|theologian|historian'),
  ('biz',r'businessperson|entrepreneur|business executive|investor|chief executive|banker|financier|industrialist|manufacturer|businessman|businesswoman|philanthropist|real estate'),
  ('sci',r'scientist|physicist|chemist|mathematician|engineer|biologist|astronomer|economist|inventor|astronaut|physician|computer|psychologist|geneticist|biochemist|neuroscientist|statistician|researcher'),
  ('med',r'television presenter|talk show host|radio personality|news anchor|youtuber|influencer|podcaster|television personality|socialite|reality|internet celebrity|model|blogger'),
@@ -266,6 +284,18 @@ for r in J('_worth'):
     if p in people and (p not in W or t>W[p][0]): W[p]=(t,float(r['v']['value']))
 for p,(t,v) in W.items():
     if v>=1e8: people[p]['nw']=round(v/1e9,1); people[p]['nwy']=int(t[:4]) if t[:4].isdigit() and t[:4]!='0000' else None
+import math
+PR=json.load(open('raw/_pr.json'))
+xs=[(math.log(e['s']),math.log(PR[p])) for p,e in people.items() if PR.get(p,0)>0 and e['s']>0]
+mx=sum(a for a,b in xs)/len(xs); my=sum(b for a,b in xs)/len(xs)
+SLOPE=sum((a-mx)*(b-my) for a,b in xs)/sum((a-mx)**2 for a,b in xs); ICPT=my-SLOPE*mx
+for p,e in people.items():
+    expect=math.exp(ICPT+SLOPE*math.log(max(1,e['s'])))
+    # Wikipedia's own founders, staff and editors are linked from every wiki's project pages: no link credit beyond expectation
+    cap=0 if re.search(r'wikipedia|wikimedia',e['d'],re.I) else 1.5
+    v=min(PR.get(p,0),expect*math.exp(cap))
+    y=int(re.match(r'(-?\d+)',e['b']).group(1))
+    e['hr']=round(v*math.sqrt(max(15,min(150,2026-y))/70),2)
 VW=json.load(open('raw/_views.json',encoding='utf-8')) if os.path.exists('raw/_views.json') else {}
 for p,v in VW.items():
     if p in people and v: people[p]['v']=v
@@ -295,6 +325,8 @@ for e in people.values():
         elif 'republican party' in ps and 'democratic' not in ps and e.get('us'): e['pl']=['R','Party: Republican']
     e.pop('party',None)
 out=sorted(people.values(), key=lambda e:-e['s'])
+for e in out:
+    if e.get('rs')=='h' and int(re.match(r'(-?\d+)',e['b']).group(1))<1800: e.pop('rp',None); e.pop('rs',None)  # no 'high school' for the ancients
 for e in out:
     if e.get('rp') is not None and e.get('bp') is not None and places[e['rp']][0]==places[e['bp']][0]: e.pop('rp'); e.pop('rs')
 json.dump({'places':places,'people':out},open('data.json','w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))

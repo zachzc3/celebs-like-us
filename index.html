@@ -84,13 +84,13 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mute);font
 <body>
 <header>
 <h1>Celebrities Are Just Like Us</h1>
-<p>Put in your birthday, where you're from, your faith, your school and more, and see which famous (and infamous) people share it. About 12,800 well-known people, mostly Americans, each with a fame score, a historical impact score and an honors score.</p>
+<p>Put in your birthday, where you're from, your faith, your school and more, and see which famous (and infamous) people share it. About 13,300 well-known people, mostly Americans plus the giants of history, each with a fame score, a historical impact score and an honors score.</p>
 </header>
 <nav class="tabs" aria-label="Sections">
  <a href="#birthday">Your birthday</a><a href="#me">Just like me</a><a href="#explore">Explore</a><a href="#lists">Lists</a><a href="#map">Map</a><a href="#religion">Religion</a><a href="#schools">Schools</a><a href="#states">By state</a><a href="#records">Records</a><a href="#about">About the data</a>
 </nav>
-<main id="app"><div class="card">Loading 12,800 famous people…</div></main>
-<footer>Data: <a href="https://www.wikidata.org/">Wikidata</a> (CC0), pulled December 2026, plus a small hand-checked list of hometowns, team loyalties and political endorsements. Some facts may be missing or out of date.</footer>
+<main id="app"><div class="card">Loading 13,300 famous people…</div></main>
+<footer>Data: <a href="https://www.wikidata.org/">Wikidata</a> (CC0), pulled December 2026; historical impact uses <a href="https://github.com/athalhammer/danker">danker</a> Wikipedia PageRank (CC BY-SA 3.0, A. Thalhammer); plus a small hand-checked list of hometowns, team loyalties and political endorsements. Some facts may be missing or out of date.</footer>
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -123,8 +123,9 @@ function init(D){
   PL=D.places; P=D.people; BYID={};
   P.forEach((p,i)=>{
     p.i=i; BYID[p.id]=p;
-    const [y,m,d]=p.b.split('-').map(Number); p.y=y;p.m=m;p.dd=d;
-    p.wd=new Date(Date.UTC(y,m-1,d)).getUTCDay(); p.z=zodiac(m,d);
+    const [y,m,d]=pd(p.b); p.y=y;
+    if(p.yo){p.m=p.dd=p.wd=p.z=null}
+    else{p.m=m;p.dd=d;const dt=new Date(Date.UTC(2000,m-1,d));dt.setUTCFullYear(y);p.wd=dt.getUTCDay();p.z=zodiac(m,d)}
     const bp=p.bp!=null?PL[p.bp]:null, rp=p.rp!=null?PL[p.rp]:null;
     p.bst=bp&&bp[4]==='United States'?bp[3]:null; p.bco=bp?bp[4]:null; p.bcity=bp?bp[0]:null;
     p.rst=rp?rp[3]:p.bst; p.rcity=rp?rp[0]:p.bcity;
@@ -137,7 +138,9 @@ function init(D){
   STATES=[...new Set(P.map(p=>p.bst).concat(P.map(p=>p.rst)).filter(Boolean))].sort();
   window.addEventListener('hashchange',route); route();
 }
-function ageAt(b,dt){const [y,m,d]=b.split('-').map(Number);let a=dt.getFullYear()-y;if(dt.getMonth()+1<m||(dt.getMonth()+1===m&&dt.getDate()<d))a--;return a}
+function pd(s){const m=String(s).match(/^(-?\d+)-(\d+)-(\d+)/);return m?[+m[1],+m[2],+m[3]]:[0,1,1]}
+const yf=y=>y<=0?`${1-y} BC`:String(y); // Wikidata years: 0 = 1 BC
+function ageAt(b,dt){const [y,m,d]=pd(b);let a=dt.getFullYear()-y;if(dt.getMonth()+1<m||(dt.getMonth()+1===m&&dt.getDate()<d))a--;return a}
 function img(p,w=240){return p.img?`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(p.img)}?width=${w}`:null}
 function initials(n){return n.split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0]).join('')}
 function card(p,extra=''){
@@ -145,7 +148,7 @@ function card(p,extra=''){
   return `<button class="pc" data-id="${p.id}"><div class="ph" ${u?`style="background-image:url('${u}')"`:''}>${u?'':esc(initials(p.n))}</div><div class="tx"><b>${esc(p.n)}</b>${esc(short(p))}${extra}${p.c[0]==='inf'?'<br><span class="tag inf">Infamous</span>':''}</div></button>`;
 }
 function short(p){let d=p.d.replace(/^American /,'').replace(/\s*\((born|\d{4}).*\)$/,'');return d.charAt(0).toUpperCase()+d.slice(1)}
-function lifespan(p){return p.x?`${p.y}–${p.x.slice(0,4)}`:`born ${p.y}`}
+function lifespan(p){return p.x?`${yf(p.y)}–${yf(pd(p.x)[0])}`:`born ${yf(p.y)}`}
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-id]'); if(b){openP(BYID[b.dataset.id]);return}
   if(e.target.closest('.close'))$('#dlg').close();
@@ -159,17 +162,17 @@ function openP(p){
     const end=s[3]==='d'?'divorced':s[3]==='w'?'widowed':s[3]==='x'?'until death':s[3]==='s'?'separated':s[3]==='e'?'ended':'';
     return `${esc(s[0]==='?'?'(name not listed)':s[0])}${s[1]?', '+s[1]+(s[2]?'–'+s[2]:'–'):''}${end?' · '+end:''}${a}`}).join('<br>');
   const rows=[
-   ['Born',`${MO[p.m-1]} ${p.dd}, ${p.y} — a <b>${WD[p.wd]}</b>`],
-   p.x&&['Died',(()=>{const [y,m,d]=p.x.split('-').map(Number);return `${MO[m-1]} ${d}, ${y} (age ${ageAt(p.b,new Date(y,m-1,d))})`})()],
+   ['Born',p.yo?`${yf(p.y)} <span class="note">(exact date not known)</span>`:`${MO[p.m-1]} ${p.dd}, ${yf(p.y)} — a <b>${WD[p.wd]}</b>`],
+   p.x&&['Died',(()=>{const [y,m,d]=pd(p.x);if(p.yo||y<1000)return `${yf(y)} (age about ${y-p.y})`;return `${MO[m-1]} ${d}, ${yf(y)} (age ${ageAt(p.b,new Date(y,m-1,d))})`})()],
    p.alive&&['Age',p.age],
    ['Fame score',`<b>${r0(p.fs)}</b> / 100 <span class="note">(legacy ${r0(p.leg)} · buzz ${p.buzz==null?'not yet measured':r0(p.buzz)}${p.v?', '+fmt(p.v)+' Wikipedia views in the last 60 days':''} · in ${p.s} languages)</span>`],
-   ['Historical impact',`<b>${r0(p.hi)}</b> / 100 <span class="note">(in ${p.s} Wikipedia languages, born ${TODAY.getFullYear()-p.y} years ago)</span>`],
+   ['Historical impact',`<b>${h1(p.hi)}</b> / 100 <span class="note">(how much of Wikipedia links to them, adjusted for how long ago they lived; ${p.s} languages)</span>`],
    ['Honors & offices',p.c[0]==='inf'?'Not scored <span class="note">(infamous)</span>':p.ip?`<b>${p.ip}</b> points <span class="note">${p.ib.map(x=>esc(x[0])+' +'+x[1]).join(' · ')}</span>`:'0 <span class="note">(no major honors or top offices on record)</span>'],
    p.t1&&['TIME100',p.t1.join(', ')+(p.t26?` <span class="note">(2026: ${esc(p.t26)})</span>`:'')],
    p.ceo&&['CEO of',esc(p.ceo.join(', '))],
    p.fd&&['Founded',esc(p.fd.join(', '))],
    p.nw&&['Net worth',`$${p.nw} billion`+(p.nwy?` <span class="note">(as of ${p.nwy})</span>`:'')],
-   ['Sign',`${ZOD[p.z][1]} ${ZOD[p.z][0]} · Chinese ${czod(p.y)} · ${gen(p.y)}`],
+   ['Sign',p.z==null?`Chinese ${czod(p.y)} · ${gen(p.y)}`:`${ZOD[p.z][1]} ${ZOD[p.z][0]} · Chinese ${czod(p.y)} · ${gen(p.y)}`],
    ['Birthplace',esc(place(p.bp)||'—')],
    p.rp!=null&&['Grew up',esc(place(p.rp))+(p.rs==='h'?' <span class="note">(where they went to high school)</span>':'')],
    p.g&&['Gender',GN[p.g]],
@@ -227,14 +230,14 @@ function scores(){
     p.ib=impactOf(p); p.ip=p.ib.reduce((s,x)=>s+x[1],0);
     // lasting worldwide coverage: log of language count, plus a bonus (or penalty) for how long ago they were born,
     // so people still covered everywhere generations later outrank this year's headlines
-    const yrs=Math.max(15,Math.min(150,TODAY.getFullYear()-p.y));
-    p.hraw=p.s*Math.sqrt(yrs/70);
+    p.hraw=p.hr||0;
   }
   // absolute scale: 100 = the single biggest name, everyone else a fraction of that (not a percentile,
   // which flattered anyone covered in ~80 languages)
   const mx=Math.max(...P.map(p=>p.hraw)); for(const p of P)p.hi=100*p.hraw/mx;
 }
 const r0=x=>x==null?'—':Math.round(x);
+const h1=x=>x==null?'—':x<9.95?x.toFixed(1):String(Math.round(x));
 
 /* ---------- lists ---------- */
 const has=(a,x)=>(a||[]).includes(x);
@@ -262,7 +265,7 @@ function listOpts(sel,blank='Everyone'){
 const listLabel=()=>F.ls&&LMAP[F.ls]?`in “${LMAP[F.ls].l}”`:'';
 
 let LSEL='t2026', LSORT='fame';
-const LSORTS={fame:['Fame',byFame,p=>r0(p.fs)],hist:['Historical impact',byHist,p=>r0(p.hi)],imp:['Honors & offices',(a,b)=>b.ip-a.ip||b.fs-a.fs,p=>p.ip],buzz:['Buzz (last 60 days)',(a,b)=>(b.v||0)-(a.v||0)||b.fs-a.fs,p=>p.v?fmt(p.v):'—'],leg:['Legacy (languages)',(a,b)=>b.s-a.s,p=>p.s]};
+const LSORTS={fame:['Fame',byFame,p=>r0(p.fs)],hist:['Historical impact',byHist,p=>h1(p.hi)],imp:['Honors & offices',(a,b)=>b.ip-a.ip||b.fs-a.fs,p=>p.ip],buzz:['Buzz (last 60 days)',(a,b)=>(b.v||0)-(a.v||0)||b.fs-a.fs,p=>p.v?fmt(p.v):'—'],leg:['Legacy (languages)',(a,b)=>b.s-a.s,p=>p.s]};
 function vLists(){
   lists();
   if(!LMAP[LSEL])LSEL='t2026';
@@ -298,15 +301,15 @@ function vLists(){
    ${st(p=>gen(p.y),'Generation',8)}
    ${st(p=>p.g,'Gender',6,k=>GN[k])}
    ${st(p=>p.pl&&p.pl[0],'Politics (where known)',2,k=>k==='D'?'Democrat':'Republican')}
-   ${st(p=>ZOD[p.z][1]+' '+ZOD[p.z][0],'Star sign',12)}
+   ${st(p=>p.z==null?null:ZOD[p.z][1]+' '+ZOD[p.z][0],'Star sign',12)}
   </div></section>
   <section class="card"><h2>Ranked</h2>
    <div class="ctl"><div><label>Rank by</label><div class="seg" id="lsort">${Object.entries(LSORTS).filter(([k])=>HASV||k!=='buzz').map(([k,v])=>`<button data-s="${k}" aria-pressed="${srt===k}">${v[0]}</button>`).join('')}</div></div></div>
    <div style="overflow-x:auto"><table><thead><tr><th class="n">#</th><th>Name</th><th class="n">Fame</th><th class="n">Historical impact</th><th class="n">Honors</th>${HASV?'<th class="n">Views, last 60 days</th>':''}<th>Honors &amp; offices</th></tr></thead><tbody id="lrows"></tbody></table></div>
    <button class="ghost more" id="lmore" hidden>Show more</button>
-   <p class="note">Fame is 0–100 (higher than that share of everyone on the site). Historical impact is 0–100 where 100 is the single biggest name (Einstein); the typical person here scores under 10. Honors is points for honors and offices. All three are explained on the About page.</p></section>`;
+   <p class="note">Fame is 0–100 (higher than that share of everyone on the site). Historical impact is 0–100 where 100 is the single biggest name (Jesus); most people here score under 3. Honors is points for honors and offices. All three are explained on the About page.</p></section>`;
   let shown=0; const more=()=>{
-    $('#lrows').insertAdjacentHTML('beforeend',ranked.slice(shown,shown+100).map((p,i)=>`<tr class="click" data-id="${p.id}"><td class="n">${shown+i+1}</td><td>${esc(p.n)}<br><span class="note">${esc(short(p))}</span></td><td class="n">${r0(p.fs)}</td><td class="n">${r0(p.hi)}</td><td class="n">${p.ip}</td>${HASV?`<td class="n">${p.v?fmt(p.v):'—'}</td>`:''}<td class="note">${esc(p.ib.slice(0,3).map(x=>x[0]).join(' · '))}</td></tr>`).join(''));
+    $('#lrows').insertAdjacentHTML('beforeend',ranked.slice(shown,shown+100).map((p,i)=>`<tr class="click" data-id="${p.id}"><td class="n">${shown+i+1}</td><td>${esc(p.n)}<br><span class="note">${esc(short(p))}</span></td><td class="n">${r0(p.fs)}</td><td class="n">${h1(p.hi)}</td><td class="n">${p.ip}</td>${HASV?`<td class="n">${p.v?fmt(p.v):'—'}</td>`:''}<td class="note">${esc(p.ib.slice(0,3).map(x=>x[0]).join(' · '))}</td></tr>`).join(''));
     shown+=100; $('#lmore').hidden=shown>=ranked.length};
   more(); $('#lmore').onclick=more;
   $('#lsel').onchange=e=>{LSEL=e.target.value;vLists()};
@@ -480,8 +483,8 @@ function applyF(list=P){
 }
 const YPRE=[['','All years'],['1900','Since 1900'],['1950','Since 1950'],['1980','Since 1980'],['2000','Since 2000']];
 function yearCtl(withList=true){
-  return (withList?`<div><label>List</label><select class="lsel">${listOpts(F.ls)}</select></div>`:'')+`<div><label>Born from</label><input type="number" class="yin" data-y="y0" min="1800" max="2026" value="${esc(F.y0||'')}" placeholder="1800" style="width:90px"></div>
-  <div><label>to</label><input type="number" class="yin" data-y="y1" min="1800" max="2026" value="${esc(F.y1||'')}" placeholder="2026" style="width:90px"></div>
+  return (withList?`<div><label>List</label><select class="lsel">${listOpts(F.ls)}</select></div>`:'')+`<div><label>Born from</label><input type="number" class="yin" data-y="y0" max="2026" value="${esc(F.y0||'')}" placeholder="1800" style="width:90px"></div>
+  <div><label>to</label><input type="number" class="yin" data-y="y1" max="2026" value="${esc(F.y1||'')}" placeholder="2026" style="width:90px"></div>
   <div class="chips yp">${YPRE.map(([v,l])=>`<button class="chip" data-y0="${v}" aria-pressed="${(F.y0||'')===v&&!F.y1}">${l}</button>`).join('')}</div>`;
 }
 function wireYears(root,onChange){
@@ -591,7 +594,7 @@ function drawMap(){
       const ll=MAP.layerPointToLatLng([c.x+d*Math.cos(a),c.y+d*Math.sin(a)]);
       const col=MCOLOR==='cat'?CATC[cat0(p)]:kind==='born'?cB:cR;
       L.circleMarker(ll,{radius:r,weight:.6,color:surf,fillColor:col,fillOpacity:.9})
-       .bindTooltip(`<b>${esc(p.n)}</b> · born ${p.y}<br>${CATN[cat0(p)]}<br>${kind==='born'?'Born in':'Grew up in'} ${esc(place(pi))}`,{direction:'top'})
+       .bindTooltip(`<b>${esc(p.n)}</b> · born ${yf(p.y)}<br>${CATN[cat0(p)]}<br>${kind==='born'?'Born in':'Grew up in'} ${esc(place(pi))}`,{direction:'top'})
        .on('click',()=>openP(p)).addTo(LAYER);
     }
   }
@@ -770,7 +773,7 @@ function vRecords(){
 function vAbout(){
   const n=k=>fmt(P.filter(k).length);
   $('#app').innerHTML=`<section class="card"><h2>About the data</h2>
-  <p>Everyone here comes from <a href="https://www.wikidata.org/">Wikidata</a>, the free database behind Wikipedia's fact boxes. "Famous" means having a Wikipedia article in many languages: Americans in 30+ languages, American athletes in 20+, people convicted of crimes in 10+, and anyone from anywhere in 110+.</p>
+  <p>Everyone here comes from <a href="https://www.wikidata.org/">Wikidata</a>, the free database behind Wikipedia's fact boxes. "Famous" means having a Wikipedia article in many languages: Americans in 30+ languages, American athletes in 20+, people convicted of crimes in 10+, and anyone from anywhere in 110+. People born before 1800 are included if they have articles in 110+ languages (or 50+ for Americans), so the giants of history are here too. Many ancient birth dates are known only to the year, so those people skip the birthday and star-sign features.</p>
   <div class="tiles">
    <div class="tile"><b>${fmt(P.length)}</b><span>people</span></div>
    <div class="tile"><b>${n(p=>p.rp!=null)}</b><span>with a known "grew up" place</span></div>
@@ -786,7 +789,8 @@ function vAbout(){
   <ul><li><b>Legacy:</b> how many language editions of Wikipedia have an article about them. Slow-moving, worldwide, favors people famous for a long time.</li>
   <li><b>Buzz:</b> how many times their English Wikipedia page was read in the 60 days before this data was pulled (October–December 2026). Favors who's famous right now.</li></ul>
   <p>A score of 90 means they rank above 90% of the people here. Sorting by "most famous" anywhere on the site uses this score. It's in the spirit of MIT's <a href="https://pantheon.world/">Pantheon</a> project, which also blends languages and page views.</p>
-  <p><b>Historical impact (0–100)</b> asks who the whole world still pays attention to, generations later. It's the number of Wikipedia languages that cover someone, multiplied by a factor for how long ago they were born (the square root of years since birth over 70, so it's a bonus for people born more than 70 years ago and a penalty for anyone younger, whose coverage hasn't stood the test of time yet). The top person scores 100 and everyone else is a share of that: Einstein 100, Hitler 98, Lincoln 93, Stalin 87, Trump 78, Taylor Swift 28, Ben Stiller 17, and the typical person on the site under 10. Hitler, Stalin, Einstein, Lincoln and Darwin land at the top, ahead of this year's headlines. It measures how much someone shaped the world, <i>for better or worse</i>: it isn't praise. The idea comes from MIT's Pantheon project and its Historical Popularity Index.</p>
+  <p><b>Historical impact (0–100)</b> tries to get at who changed history, not who's talked about. It's built on the links between Wikipedia articles, across every language: someone mentioned in thousands of articles about wars, countries, ideas, laws and discoveries ranks higher, and a mention from an important article counts more than one from an obscure one. That's Google's PageRank, run on all of Wikipedia by the <a href="https://github.com/athalhammer/danker">danker</a> project. It's the same idea as Skiena and Ward's book <i>Who's Bigger?</i>. Marx is linked from everything about communism, socialism and 20th-century politics; Napoleon from hundreds of battles, borders and legal codes.</p>
+  <p>Two adjustments: links are multiplied by a longevity factor (the square root of years since birth over 70, capped at 150 years), so people still linked everywhere generations later outrank this year's headlines. And nobody gets more than about 4.5 times the links their language coverage would predict. That stops quirks of Wikipedia itself from winning, like Carl Linnaeus being cited on every species page, or Wikipedia's own founders and staff being linked from its project pages (they get no extra credit at all). The top person scores 100 and everyone else is a share of that: Jesus 100, Aristotle 90, Napoleon 75, Darwin and Newton 71, Hitler 69, Shakespeare 66, Einstein 65, Stalin 62, Marx 59, Trump 44, Obama 42, Washington 39, Lincoln 32, Taylor Swift 4.6, Ben Stiller 1.2. It measures how much someone shaped the world, <i>for better or worse</i>: it isn't praise, and it's still an estimate. Historians would argue with plenty of it.</p>
   <p><b>Honors &amp; offices</b> is points for things that took more than fame, added up. It's a résumé, not a verdict on history, and it leans American because U.S. offices and awards are recorded best:</p>
   <ul><li><b>Offices:</b> U.S. president 25, Pope 20, head of state or government 15 (not on top of president or pope), U.S. vice president or Supreme Court justice 12, Cabinet secretary 6, senator or governor 5, First Lady 4, big-city mayor 3, U.S. representative 2.</li>
   <li><b>Honors:</b> Nobel 12, EGOT 8 (on top of the four awards), Oscar, Pulitzer or Medal of Freedom 6, Kennedy Center Honors, Congressional Gold Medal or MacArthur 5, Emmy, Grammy, Tony, MVP or a hall of fame 3, Golden Globe or Heisman 2, Walk of Fame 1.</li>

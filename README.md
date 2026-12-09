@@ -21,9 +21,13 @@ Live page: https://zachzc3.github.io/celebs-like-us/
   The same list picker filters the Map, Religion, Schools and Explore pages.
 - **Fame score (0-100):** the average of two percentiles: legacy (how many Wikipedia languages cover them) and buzz
   (English Wikipedia page views over the last 60 days, once downloaded).
-- **Historical impact (0-100):** how many Wikipedia languages cover someone, with a bonus the longer ago they were
-  born, so lasting worldwide attention beats this year's headlines (Einstein, Hitler, Marx, Lenin, Lincoln top it).
-  Scored on an absolute scale (Einstein 100, Hitler 98, Trump 78, Ben Stiller 17, typical person under 10). Modeled on MIT Pantheon's Historical Popularity Index. Measures influence for better or worse, not praise.
+- **Historical impact (0-100):** built on Wikipedia's link graph (PageRank across every language, from the danker
+  project): who the world's articles about wars, countries, ideas and discoveries point to. Multiplied by a longevity
+  factor and capped so Wikipedia quirks (Linnaeus on every species page, Wikipedia's own founders) don't win.
+  Top: Jesus, Aristotle, Napoleon, Plato, Darwin, Newton, Hitler, Shakespeare, Einstein, Stalin, Marx.
+  Measures influence for better or worse, not praise.
+- **Pre-1800 giants:** anyone born before 1800 with articles in 110+ languages (50+ for Americans) is included, with
+  year-only and BC birth dates handled.
 - **Honors & offices:** points for offices (president 25, head of state 15, justice 12...), honors (Nobel 12, Oscar 6...),
   TIME100 years, running or founding major companies and net worth. Each card shows the breakdown. Infamous people get none.
 - **College levels:** each college is marked undergrad or grad school (from degrees, dates, ages and school names),
@@ -40,6 +44,6 @@ criminal conviction, 110+ for anyone. `scripts/curated.py` adds hand-checked "gr
 political endorsements.
 
 Rebuild: `cd scripts && python fetch.py && python fetch2.py && python extra.py && python mul.py && python schooltypes.py && python build.py`,
-then `supp.py` and `supp2.py` (TIME100 people and impact data; `time2026.py` holds the 2026 list read from time.com),
-`enwiki.py`, `infobox.py` (education lines from Wikipedia infoboxes) and `pv2.py` (page views), then `build.py` again,
+then `supp.py`, `supp2.py`, `supp3.py` and `supp2y.py` (TIME100 people and impact data; `time2026.py` holds the 2026 list read from time.com),
+`enwiki.py`, `infobox.py` (education lines from Wikipedia infoboxes) and `pv2.py` (page views), `pr.py <danker rank.bz2>` (PageRank from https://danker.s3.amazonaws.com/index.html), then `build.py` again,
 and copy `data.json` to the repo root.
