@@ -87,7 +87,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mute);font
 <p>Put in your birthday, where you're from, your faith, your school and more, and see which famous (and infamous) people share it. About 13,300 well-known people, mostly Americans plus the giants of history, each with a fame score, a historical impact score and an honors score.</p>
 </header>
 <nav class="tabs" aria-label="Sections">
- <a href="#birthday">Your birthday</a><a href="#me">Just like me</a><a href="#explore">Explore</a><a href="#lists">Lists</a><a href="#map">Map</a><a href="#religion">Religion</a><a href="#schools">Schools</a><a href="#states">By state</a><a href="#records">Records</a><a href="#about">About the data</a>
+ <a href="#birthday">Your birthday</a><a href="#me">Just like me</a><a href="#explore">Explore</a><a href="#lists">Lists</a><a href="#map">Map</a><a href="#wikimap">Wikipedia map</a><a href="#religion">Religion</a><a href="#schools">Schools</a><a href="#states">By state</a><a href="#records">Records</a><a href="#about">About the data</a>
 </nav>
 <main id="app"><div class="card">Loading 13,300 famous people…</div></main>
 <footer>Data: <a href="https://www.wikidata.org/">Wikidata</a> (CC0), pulled December 2026; historical impact uses <a href="https://github.com/athalhammer/danker">danker</a> Wikipedia PageRank (CC BY-SA 3.0, A. Thalhammer); plus a small hand-checked list of hometowns, team loyalties and political endorsements. Some facts may be missing or out of date.</footer>
@@ -329,8 +329,123 @@ function vLists(){
   $('#lleg').innerHTML=count(mem,p=>p.c[0]).map(([c,n])=>`<span><i class="dot" style="background:${CATC[c]}"></i>${CATN[c]} ${n}</span>`).join('')+`<span class="note">${fmt(mem.length-pts.length)} without a mapped birthplace</span>`;
 }
 
+/* ---------- Wikipedia map: our people placed on the map of all of Wikipedia (from the wikipedia-map site) ---------- */
+const WMBASE='../wikipedia-map';
+let WM=null, WV=null, WSEL=null, WPATH=null, WCOL='cat';
+function wmScript(){return window.WikiMap?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=WMBASE+'/map.js';s.onload=ok;s.onerror=()=>no(new Error('map.js'));document.head.appendChild(s)})}
+async function loadWM(){
+  if(WM)return WM;
+  await wmScript();
+  const [D,lb,ids]=await Promise.all([WikiMap.load(WMBASE),fetch('wlinks.bin').then(r=>r.arrayBuffer()),fetch('wlinks_ids.json').then(r=>r.json())]);
+  const n=P.length, of=new Int32Array(D.n).fill(-1), at=new Int32Array(n).fill(-1);
+  P.forEach((p,k)=>{const i=D.qi.get(p.id);if(i!=null&&!isNaN(D.x[i])){of[i]=k;at[k]=i}});
+  // links among our people: data.json index -> list
+  const map=ids.map(id=>BYID[id]?BYID[id].i:-1), L=new Uint16Array(lb), out=[], adj=[];
+  for(let k=0;k<n;k++){out.push([]);adj.push([])}
+  const seen=new Set();
+  for(let k=0;k<L.length;k+=2){const a=map[L[k]],b=map[L[k+1]];if(a<0||b<0)continue;out[a].push(b);const key=a<b?a*n+b:b*n+a;if(!seen.has(key)){seen.add(key);adj[a].push(b);adj[b].push(a)}}
+  const ours=[];for(let k=0;k<n;k++)if(at[k]>=0)ours.push(at[k]);
+  ours.sort((a,b)=>(P[of[a]].hr||0)-(P[of[b]].hr||0));
+  const cc=new Map();for(const i of ours){const c=D.comm[i];cc.set(c,(cc.get(c)||0)+1)}
+  WM={D,of,at,out,adj,ours,cc};return WM;
+}
+function vNet(){
+  lists();
+  const zb='background:rgba(255,255,255,.9);color:#191919;border:0;border-radius:8px;width:36px;height:36px;font-size:18px;cursor:pointer';
+  $('#app').innerHTML=`<section class="card"><h2>The Wikipedia map</h2>
+  <p class="sub">The faint dots are the 200,000 most important Wikipedia articles: countries, wars, sports, music, science. Articles that link to each other pull together, so the map sorts itself into continents. The bright dots are the people on this site, sitting among the topics their articles link to. Scroll or pinch to zoom, drag to move, click a person to see who they link to. <a href="https://zachzc3.github.io/wikipedia-map/" target="_blank" rel="noopener">Explore the full map</a></p>
+  <div class="ctl" id="nctl">
+   <div><label>Find someone</label><input id="nfind" list="dlNet" placeholder="Name" style="width:220px"></div>
+   <div><label>Color people by</label><div class="seg" id="ncol">${[['cat','Kind of famous'],['comm','Wikipedia continent']].map(([k,l])=>`<button data-c="${k}" aria-pressed="${WCOL===k}">${l}</button>`).join('')}</div></div>
+   <div><label>Wikipedia race: from</label><input id="nfrom" list="dlNet" placeholder="e.g. Ben Stiller" style="width:170px"></div>
+   <div><label>to</label><input id="nto" list="dlNet" placeholder="e.g. Napoleon" style="width:170px"></div>
+   <button class="ghost" id="nrace">Find the shortest path</button>
+   <button class="ghost" id="nreset">Reset view</button>
+  </div>
+  <p id="nrout" class="sub"></p>
+  <div id="nwrap" style="position:relative;height:min(76vh,800px);border-radius:10px;overflow:hidden;background:#0c0f16;touch-action:none">
+   <canvas id="ncan" style="width:100%;height:100%;display:block;cursor:grab"></canvas>
+   <div id="ntip" style="position:absolute;pointer-events:none;background:#fff;color:#191919;border-radius:8px;padding:6px 9px;font-size:13px;display:none;max-width:270px;box-shadow:0 2px 12px rgba(0,0,0,.3)"></div>
+   <div style="position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px"><button id="nzin" aria-label="Zoom in" style="${zb}">+</button><button id="nzout" aria-label="Zoom out" style="${zb}">−</button></div>
+   <div id="nleg" style="position:absolute;left:10px;bottom:10px;background:rgba(12,15,22,.75);color:#eee;border-radius:8px;padding:6px 10px;font-size:12px;max-width:70%;pointer-events:none"></div>
+  </div>
+  <div id="nsel" style="margin-top:12px"></div>
+  </section>
+  <section class="card"><h2>Which corners of Wikipedia famous people live in</h2><p class="sub">The map's continents are communities of articles that link to each other far more than to the rest, found by the Leiden algorithm and named after their most central articles. Tap one to fly there.</p><div id="ncomms" class="grid2"></div></section>
+  <section class="card" id="nstats"></section>`;
+  $('#nrout').textContent='Loading the map of Wikipedia…';
+  loadWM().then(netInit).catch(e=>{$('#nrout').textContent='Could not load the map: '+e.message});
+}
+function netInit(){
+  if(!$('#ncan'))return;
+  const {D,of,at}=WM, isP=i=>of[i]>=0, top=Math.max(...P.map(p=>p.hr||0))||1;
+  const pcol=i=>WCOL==='cat'?CATC[P[of[i]].c[0]]:WikiMap.ccol(D.comm[i]);
+  let H=null;
+  const hot=()=>WSEL!=null?new Set([at[WSEL],...WM.sel.map(k=>at[k])]):WPATH?new Set(WPATH.map(k=>at[k])):null;
+  WV=new WikiMap.View($('#ncan'),D,{
+    color:i=>isP(i)?pcol(i):'#5b6475',
+    alpha:i=>isP(i)?(H?(H.has(i)?1:.15):1):(H?.12:.32),
+    boost:i=>isP(i)?(H&&H.has(i)?2.2:1.7)*(1+1.6*Math.sqrt((P[of[i]].hr||0)/top)):1,
+    labelList:WM.ours, labelBase:14,
+    overlay:(ctx,v)=>{
+      if(WSEL!=null){const a=at[WSEL];const [ax,ay]=v.toS(D.x[a],D.y[a]);ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=1;ctx.beginPath();
+        for(const k of WM.sel){const b=at[k];if(b<0)continue;const [bx,by]=v.toS(D.x[b],D.y[b]);ctx.moveTo(ax,ay);ctx.lineTo(bx,by)}ctx.stroke();
+        ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ax,ay,v.rad(a)+3,0,7);ctx.fill()}
+      if(WPATH){ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;ctx.beginPath();WPATH.forEach((k,j)=>{const [x,y]=v.toS(D.x[at[k]],D.y[at[k]]);j?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
+      if(v.k<v.k0*2&&!H){ctx.font='800 13px system-ui,sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(12,15,22,.85)';ctx.globalAlpha=.8;
+        D.cen.slice(0,14).forEach((c,ci)=>{if(!c)return;const [sx,sy]=v.toS(c[0],c[1]);const t=(D.comms[ci].label||D.t[D.comms[ci].top[0]]).toUpperCase();ctx.strokeText(t,sx,sy+22);ctx.fillStyle='#9aa3b5';ctx.fillText(t,sx,sy+22)});ctx.globalAlpha=1}
+    },
+    onHover:(i,sx,sy)=>{const tip=$('#ntip');if(i==null){tip.style.display='none';$('#ncan').style.cursor='grab';return}
+      $('#ncan').style.cursor='pointer';
+      tip.innerHTML=isP(i)?`<b>${esc(P[of[i]].n)}</b><br><span style="color:#666">${esc(short(P[of[i]]))}</span><br><span style="color:#666">${WM.adj[of[i]].length} famous people linked · in ${esc(D.name(D.comm[i]))}</span>`:`<b>${esc(D.t[i])}</b><br><span style="color:#666">Wikipedia article · in ${esc(D.name(D.comm[i]))}</span>`;
+      tip.style.display='block';tip.style.left=Math.min(sx+14,WV.W-280)+'px';tip.style.top=Math.min(sy+14,WV.H-90)+'px'},
+    onClick:i=>{if(i==null)return;if(isP(i))netSelect(of[i]);else window.open('https://en.wikipedia.org/wiki/'+encodeURIComponent(D.t[i].replace(/ /g,'_')),'_blank','noopener')}
+  });
+  WV.redraw=()=>{H=hot();WV.draw()};
+  window.onresize=()=>{if($('#ncan'))WV.resize()};
+  $('#nzin').onclick=()=>WV.zoom(1.6);$('#nzout').onclick=()=>WV.zoom(1/1.6);
+  $('#nreset').onclick=()=>{WSEL=null;WPATH=null;$('#nsel').innerHTML='';$('#nrout').textContent='';WV.redraw();WV.fly(500,500,WV.k0)};
+  const legend=()=>{$('#nleg').innerHTML=WCOL==='cat'?Object.keys(CATN).map(k=>`<span style="white-space:nowrap;margin-right:10px"><i class="dot" style="background:${CATC[k]}"></i> ${CATN[k]}</span>`).join(' '):'People colored by the Wikipedia continent they sit in. Grey dots are other articles.'};
+  legend();
+  $$('#ncol button').forEach(b=>b.onclick=()=>{WCOL=b.dataset.c;$$('#ncol button').forEach(x=>x.setAttribute('aria-pressed',x===b));legend();WV.redraw()});
+  const names=WM.ours.slice().reverse().map(i=>P[of[i]].n);
+  $('#nctl').insertAdjacentHTML('beforeend',`<datalist id="dlNet">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`);
+  const byName=s=>{s=(s||'').trim().toLowerCase();const p=P.find(p=>p.lc===s);return p&&at[p.i]>=0?p.i:null};
+  $('#nfind').onchange=e=>{const k=byName(e.target.value);if(k!=null){netSelect(k);WV.focus(at[k],30)}};
+  $('#nrace').onclick=()=>{const a=byName($('#nfrom').value),b=byName($('#nto').value);
+    if(a==null||b==null){$('#nrout').textContent='Pick two people from the list.';return}
+    const d=netPath(a,b,true),path=d||netPath(a,b,false);WPATH=path;WSEL=null;$('#nsel').innerHTML='';
+    if(!path){$('#nrout').textContent='No chain of links between famous people connects them.';WV.redraw();return}
+    $('#nrout').innerHTML=`<b>${path.length-1} click${path.length===2?'':'s'}</b>${d?'':' (following links in either direction; there is no one-way route)'} through famous people: `+path.map(k=>`<button class="lnk" data-id="${P[k].id}">${esc(P[k].n)}</button>`).join(' → ');
+    WV.redraw();let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const k of path){const i=at[k];x0=Math.min(x0,D.x[i]);x1=Math.max(x1,D.x[i]);y0=Math.min(y0,D.y[i]);y1=Math.max(y1,D.y[i])}
+    WV.fly((x0+x1)/2,(y0+y1)/2,Math.min(WV.k0*30,.8*Math.min(WV.W/Math.max(10,x1-x0),WV.H/Math.max(10,y1-y0))))};
+  const cl=[...WM.cc.entries()].filter(([c])=>c<D.comms.length).sort((a,b)=>b[1]-a[1]).slice(0,24);
+  $('#ncomms').innerHTML=cl.map(([c,k])=>{const ppl=WM.ours.filter(i=>D.comm[i]===c).slice(-4).reverse().map(i=>P[of[i]].n);
+    return `<button class="ghost" data-cm="${c}" style="text-align:left;display:block;width:100%"><i class="dot" style="background:${WikiMap.ccol(c)};margin-right:6px"></i><b>${esc(D.name(c))}</b><br><span class="note">${fmt(k)} people here, like ${esc(ppl.join(', '))} · ${fmt(D.comms[c].n)} articles</span></button>`}).join('');
+  $$('#ncomms [data-cm]').forEach(b=>b.onclick=()=>{const c=+b.dataset.cm;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const i of D.on)if(D.comm[i]===c){x0=Math.min(x0,D.x[i]);x1=Math.max(x1,D.x[i]);y0=Math.min(y0,D.y[i]);y1=Math.max(y1,D.y[i])}
+    WSEL=null;WPATH=null;WV.redraw();$('#nwrap').scrollIntoView({behavior:'smooth',block:'center'});WV.fly((x0+x1)/2,(y0+y1)/2,Math.min(WV.k0*30,.85*Math.min(WV.W/Math.max(5,x1-x0),WV.H/Math.max(5,y1-y0))))});
+  const nl=WM.adj.reduce((s,a)=>s+a.length,0)/2;
+  $('#nstats').innerHTML=`<h2>About this map</h2><div class="tiles"><div class="tile"><b>${fmt(WM.ours.length)}</b><span>people on the map</span></div><div class="tile"><b>${fmt(D.on.length)}</b><span>Wikipedia articles around them</span></div><div class="tile"><b>${fmt(nl)}</b><span>pairs of famous people whose articles link</span></div><div class="tile"><b>${fmt(P.length-WM.ours.length)}</b><span>people not placed (no linked English article)</span></div></div>
+   <h3>Most linked to other famous people</h3><div class="row">${P.map(p=>p.i).filter(k=>at[k]>=0).sort((a,b)=>WM.adj[b].length-WM.adj[a].length).slice(0,12).map(k=>card(P[k],`<br><span class="note">${WM.adj[k].length} links</span>`)).join('')}</div>
+   <p class="note">Built like the "map of Wikipedia" videos, on the companion site <a href="https://zachzc3.github.io/wikipedia-map/" target="_blank" rel="noopener">Wikipedia, Mapped</a>: links come from the English Wikipedia database dump (December 2026), the layout is the DrL force-directed algorithm and the continents come from the Leiden algorithm. Citation and catalog pages (archives, identifiers, time zones) are left out so they don't pull everything together. The race only steps through people on this site.</p>`;
+  $('#nrout').textContent='';
+  WV.redraw();
+}
+function netPath(a,b,directed){const prev=new Int32Array(P.length).fill(-1);prev[a]=a;let q=[a];
+  while(q.length){const nq=[];for(const u of q){for(const v of directed?WM.out[u]:WM.adj[u]){if(prev[v]!==-1)continue;prev[v]=u;if(v===b){const p=[b];let x=b;while(x!==a){x=prev[x];p.push(x)}return p.reverse()}nq.push(v)}}q=nq}return null}
+const nb0=k=>netStrong(k);
+function netStrong(k,n=40){const d=WM.adj,o=new Set(WM.out[k]);
+  return d[k].map(j=>{const m=(o.has(j)?1:0)+(WM.out[j].includes(k)?1:0);return [j,m*m*(1+(P[j].fs||0)/25)/Math.pow(d[j].length,.35)]}).sort((a,b)=>b[1]-a[1]).slice(0,n).map(x=>x[0])}
+function netSelect(k){
+  WSEL=k;WPATH=null;WM.sel=nb0(k);
+  const p=P[k],nb=netStrong(k),outs=new Set(WM.out[k]),ins=nb.filter(j=>WM.out[j].includes(k));
+  $('#nsel').innerHTML=`<div class="ctl" style="align-items:center"><b style="font-size:18px">${esc(p.n)}</b><span class="note">${esc(short(p))} · in ${esc(WM.D.name(WM.D.comm[WM.at[k]]))}</span><button class="ghost" data-id="${p.id}">Open their card</button></div>
+   <p class="note">Their Wikipedia article links to ${outs.size} people on this site and ${ins.length} link back, counting the navigation boxes at the bottom of articles. Shown here: their ${nb.length} closest links, ranked by whether both articles link to each other, how famous they are, and how few other people they link to.</p><div class="row">${nb.slice(0,16).map(j=>card(P[j])).join('')}</div>`;
+  WV.redraw();
+}
+
 /* ---------- routing ---------- */
-const VIEWS={birthday:vBirthday,me:vMe,explore:vExplore,lists:vLists,map:vMap,religion:vReligion,schools:vSchools,states:vStates,records:vRecords,about:vAbout};
+const VIEWS={birthday:vBirthday,me:vMe,explore:vExplore,lists:vLists,map:vMap,wikimap:vNet,religion:vReligion,schools:vSchools,states:vStates,records:vRecords,about:vAbout};
 function route(){
   const h=(location.hash.slice(1).split('?')[0])||'birthday';
   $$('nav.tabs a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+h?'page':'false'));

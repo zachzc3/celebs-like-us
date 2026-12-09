@@ -36,6 +36,8 @@ Live page: https://zachzc3.github.io/celebs-like-us/
 - **By state** and **Records** (most marriages, divorces, kids, youngest/oldest first marriage, tallest, shortest,
   longest marriages, EGOT winners).
 
+- **Wikipedia map:** every person placed on [Wikipedia, Mapped](https://zachzc3.github.io/wikipedia-map/), a map of the 200,000 most important Wikipedia articles laid out by their links (DrL layout, Leiden communities, from the December 2026 English Wikipedia dump). The page loads that site's `map.js` and data and draws our people on top. `wlinks.bin` (uint16 index pairs into `wlinks_ids.json`) holds the ~850,000 links between our people, used for "who they link to" and the Wikipedia race. Wikipedia's link tables include navigation boxes, so links are ranked by mutual linking, fame and specificity.
+
 ## Data
 
 From [Wikidata](https://www.wikidata.org/) (CC0) through the QLever SPARQL endpoint, pulled December 2026.
