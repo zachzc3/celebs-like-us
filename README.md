@@ -20,7 +20,7 @@ Live page: https://zachzc3.github.io/celebs-like-us/
   where they were born, their religions, countries, states, colleges, generations and politics, ranked by fame or impact.
   The same list picker filters the Map, Religion, Schools and Explore pages.
 - **Fame score (0-100):** the average of two percentiles: legacy (how many Wikipedia languages cover them) and buzz
-  (English Wikipedia page views over the last 60 days, once downloaded).
+  (English Wikipedia page views: the median day of the last 60 days, times 60, so one-day spikes don't dominate).
 - **Historical impact (0-100):** built on Wikipedia's link graph (PageRank across every language, from the danker
   project): who the world's articles about wars, countries, ideas and discoveries point to. Multiplied by a longevity
   factor and capped so Wikipedia quirks (Linnaeus on every species page, Wikipedia's own founders) don't win.
@@ -47,5 +47,5 @@ political endorsements.
 
 Rebuild: `cd scripts && python fetch.py && python fetch2.py && python extra.py && python mul.py && python schooltypes.py && python build.py`,
 then `supp.py`, `supp2.py`, `supp3.py` and `supp2y.py` (TIME100 people and impact data; `time2026.py` holds the 2026 list read from time.com),
-`enwiki.py`, `infobox.py` (education lines from Wikipedia infoboxes) and `pv2.py` (page views), `pr.py <danker rank.bz2>` (PageRank from https://danker.s3.amazonaws.com/index.html), then `build.py` again,
+`enwiki.py`, `infobox.py` (education lines from Wikipedia infoboxes) and `pv3.py` (daily page views), `pr.py <danker rank.bz2>` (PageRank from https://danker.s3.amazonaws.com/index.html), then `build.py` again,
 and copy `data.json` to the repo root.
