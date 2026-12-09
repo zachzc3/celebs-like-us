@@ -84,12 +84,12 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mute);font
 <body>
 <header>
 <h1>Celebrities Are Just Like Us</h1>
-<p>Put in your birthday, where you're from, your faith, your school and more, and see which famous (and infamous) people share it. About 12,500 well-known people, mostly Americans.</p>
+<p>Put in your birthday, where you're from, your faith, your school and more, and see which famous (and infamous) people share it. About 12,800 well-known people, mostly Americans, each with a fame score and an impact score.</p>
 </header>
 <nav class="tabs" aria-label="Sections">
- <a href="#birthday">Your birthday</a><a href="#me">Just like me</a><a href="#explore">Explore</a><a href="#map">Map</a><a href="#religion">Religion</a><a href="#schools">Schools</a><a href="#states">By state</a><a href="#records">Records</a><a href="#about">About the data</a>
+ <a href="#birthday">Your birthday</a><a href="#me">Just like me</a><a href="#explore">Explore</a><a href="#lists">Lists</a><a href="#map">Map</a><a href="#religion">Religion</a><a href="#schools">Schools</a><a href="#states">By state</a><a href="#records">Records</a><a href="#about">About the data</a>
 </nav>
-<main id="app"><div class="card">Loading 12,000+ famous people…</div></main>
+<main id="app"><div class="card">Loading 12,800 famous people…</div></main>
 <footer>Data: <a href="https://www.wikidata.org/">Wikidata</a> (CC0), pulled December 2026, plus a small hand-checked list of hometowns, team loyalties and political endorsements. Some facts may be missing or out of date.</footer>
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 
@@ -133,6 +133,7 @@ function init(D){
     p.alive=!p.x; p.age=p.alive?ageAt(p.b,TODAY):null;
     p.lc=p.n.toLowerCase();
   });
+  scores(); buildLists();
   STATES=[...new Set(P.map(p=>p.bst).concat(P.map(p=>p.rst)).filter(Boolean))].sort();
   window.addEventListener('hashchange',route); route();
 }
@@ -161,6 +162,12 @@ function openP(p){
    ['Born',`${MO[p.m-1]} ${p.dd}, ${p.y} — a <b>${WD[p.wd]}</b>`],
    p.x&&['Died',(()=>{const [y,m,d]=p.x.split('-').map(Number);return `${MO[m-1]} ${d}, ${y} (age ${ageAt(p.b,new Date(y,m-1,d))})`})()],
    p.alive&&['Age',p.age],
+   ['Fame score',`<b>${r0(p.fs)}</b> / 100 <span class="note">(legacy ${r0(p.leg)} · buzz ${p.buzz==null?'not yet measured':r0(p.buzz)}${p.v?', '+fmt(p.v)+' Wikipedia views in the last 60 days':''} · in ${p.s} languages)</span>`],
+   ['Impact score',p.c[0]==='inf'?'Not scored <span class="note">(infamous)</span>':p.ip?`<b>${p.ip}</b> points <span class="note">${p.ib.map(x=>esc(x[0])+' +'+x[1]).join(' · ')}</span>`:'0 <span class="note">(no major honors or top offices on record)</span>'],
+   p.t1&&['TIME100',p.t1.join(', ')+(p.t26?` <span class="note">(2026: ${esc(p.t26)})</span>`:'')],
+   p.ceo&&['CEO of',esc(p.ceo.join(', '))],
+   p.fd&&['Founded',esc(p.fd.join(', '))],
+   p.nw&&['Net worth',`$${p.nw} billion`+(p.nwy?` <span class="note">(as of ${p.nwy})</span>`:'')],
    ['Sign',`${ZOD[p.z][1]} ${ZOD[p.z][0]} · Chinese ${czod(p.y)} · ${gen(p.y)}`],
    ['Birthplace',esc(place(p.bp)||'—')],
    p.rp!=null&&['Grew up',esc(place(p.rp))+(p.rs==='h'?' <span class="note">(where they went to high school)</span>':'')],
@@ -168,7 +175,7 @@ function openP(p){
    p.o&&['Sexual orientation',p.o],
    p.rel&&['Religion',esc(p.rel.join(', '))],
    p.jw&&!(p.rf||[]).includes('Jewish')&&['Heritage','Jewish'],
-   p.edu&&['Schools',p.edu.map(e=>{const lv=eduLevel(e);return esc(e[0])+` <span class="note">${esc([lv==='h'?'High school':lv==='p'?'Elementary school':LEVN[lv],e[1],e[2]].filter(Boolean).join(', '))}</span>`}).join('<br>')],
+   p.edu&&['Schools',p.edu.map(e=>{const lv=eduLevel(e);return esc(e[0])+` <span class="note">${esc([lv==='h'?'High school':lv==='p'?'Elementary school':LEVN[lv],e[6]===-1?'left without a degree':'',e[1],e[2]].filter(Boolean).join(', '))}</span>`}).join('<br>')],
    p.pl&&['Politics',`<span style="color:var(--${p.pl[0]==='D'?'blue':'red'})">${p.pl[0]==='D'?'Democrat':'Republican'}</span> · ${esc(p.pl[1])}`],
    sp.length&&['Marriages',mar],
    p.k!=null&&['Kids',p.k+(p.kg&&(p.kg[0]||p.kg[1])?` <span class="note">(known: ${p.kg[0]} son${p.kg[0]===1?'':'s'}, ${p.kg[1]} daughter${p.kg[1]===1?'':'s'})</span>`:'')],
@@ -187,23 +194,147 @@ function openP(p){
 }
 const ftin=cm=>{const i=Math.round(cm/2.54);return `${Math.floor(i/12)}′${i%12}″`};
 
+/* ---------- fame & impact scores ---------- */
+const byFame=(a,b)=>b.fs-a.fs||b.s-a.s;
+// Fame = average of two percentiles: Legacy (how many Wikipedia language editions cover them) and
+// Buzz (English Wikipedia page views over the last 60 days). Impact = points for honors, offices and roles.
+const IMPACT_AW={Nobel:12,'Medal of Freedom':6,Pulitzer:6,Oscar:6,EGOT:8,'Kennedy Center Honors':5,'Congressional Gold Medal':5,MacArthur:5,Emmy:3,Grammy:3,Tony:3,'Golden Globe':2,'Hall of Fame':3,MVP:3,Heisman:2,'Walk of Fame':1};
+const OFFN={POTUS:['U.S. president',25],Pope:['Pope',20],Leader:['Head of state or government',15],VPOTUS:['U.S. vice president',12],SCOTUS:['Supreme Court justice',12],Cabinet:['Cabinet secretary',6],Senator:['U.S. senator',5],Governor:['Governor',5],'First Lady':['First Lady',4],Mayor:['Big-city mayor',3],Rep:['U.S. representative',2]};
+let HASV=false;
+function impactOf(p){
+  if(p.c[0]==='inf')return [];
+  const b=[];
+  for(const o of p.of||[])if(OFFN[o])b.push([OFFN[o][0],OFFN[o][1]]);
+  for(const a of p.a||[])if(IMPACT_AW[a])b.push([a,IMPACT_AW[a]]);
+  if(p.t1)b.push([p.t1.length>1?`TIME100 ×${p.t1.length}`:'TIME100',4*Math.min(5,p.t1.length)]);
+  if(p.ceo)b.push(['CEO of '+p.ceo[0],p.ceos>=50?6:3]);
+  if(p.fd)b.push(['Founded '+p.fd[0],p.fds>=60?6:3]);
+  if(p.nw>=1)b.push([`Net worth $${p.nw}B`,p.nw>=100?8:p.nw>=10?5:3]);
+  return b.sort((a,b)=>b[1]-a[1]);
+}
+function pctile(key,out){ // share of people (with a value) who rank below, 0-100; ties share a score
+  const l=P.filter(p=>p[key]>0).sort((a,b)=>a[key]-b[key]), n=l.length; let start=0;
+  for(let i=0;i<n;i++){if(i>0&&l[i][key]!==l[i-1][key])start=i;l[i][out]=n>1?start/(n-1)*100:100}
+}
+function scores(){
+  pctile('s','leg'); pctile('v','buzz'); HASV=P.some(p=>p.v);
+  for(const p of P){
+    p.leg=p.leg||0; if(!p.v)p.buzz=null;
+    p.fs=p.buzz==null?p.leg:(p.leg+p.buzz)/2;
+    p.ib=impactOf(p); p.ip=p.ib.reduce((s,x)=>s+x[1],0);
+  }
+}
+const r0=x=>x==null?'—':Math.round(x);
+
+/* ---------- lists ---------- */
+const has=(a,x)=>(a||[]).includes(x);
+const AWL={EGOT:'EGOT winners',Oscar:'Oscar winners',Emmy:'Emmy winners',Grammy:'Grammy winners',Tony:'Tony winners','Golden Globe':'Golden Globe winners',Nobel:'Nobel Prize winners',Pulitzer:'Pulitzer Prize winners','Medal of Freedom':'Presidential Medal of Freedom recipients','Kennedy Center Honors':'Kennedy Center honorees','Congressional Gold Medal':'Congressional Gold Medal recipients',MacArthur:'MacArthur Fellows','Hall of Fame':'Hall of Famers (any hall)','Walk of Fame':'Hollywood Walk of Fame stars',MVP:'MVPs',Heisman:'Heisman winners'};
+let LISTS, LMAP, TOPS={};
+function buildLists(){
+  const yrs=count(P,p=>p.t1).filter(([y,n])=>n>=50&&y!==2026).map(x=>x[0]).sort((a,b)=>b-a);
+  LISTS=[
+   ['Rankings',[['top-fame','Top 100 by fame score',p=>TOPS.fame.has(p)],['top-imp','Top 100 by impact score',p=>TOPS.imp.has(p)]].concat(HASV?[['top-buzz','Top 100 most-read right now (last 60 days)',p=>TOPS.buzz.has(p)]]:[])],
+   ['TIME100',[['t2026','TIME100 2026',p=>has(p.t1,2026)],...yrs.map(y=>['t'+y,'TIME100 '+y,p=>has(p.t1,y)]),['tany','TIME100, any year',p=>!!p.t1]]],
+   ['Power',[['potus','U.S. presidents',p=>has(p.of,'POTUS')],['vp','U.S. vice presidents',p=>has(p.of,'VPOTUS')],['scotus','Supreme Court justices',p=>has(p.of,'SCOTUS')],['cab','Cabinet secretaries',p=>has(p.of,'Cabinet')],['sen','U.S. senators',p=>has(p.of,'Senator')],['gov','Governors',p=>has(p.of,'Governor')],['rep','U.S. representatives',p=>has(p.of,'Rep')],['lead','World leaders',p=>has(p.of,'Leader')],['flotus','First Ladies',p=>has(p.of,'First Lady')],['pope','Popes',p=>has(p.of,'Pope')]]],
+   ['Money',[['bil','Billionaires',p=>p.nw>=1],['ceo','CEOs of major companies',p=>!!p.ceo],['fd','Founders of major companies and groups',p=>!!p.fd]]],
+   ['Awards',AWARDS.map(a=>['aw:'+a,AWL[a]||a,p=>has(p.a,a)])],
+   ['Infamous',[['inf','Infamous',p=>p.c[0]==='inf']]],
+  ];
+  LMAP={}; for(const [g,l] of LISTS)for(const [k,lab,fn] of l)LMAP[k]={k,l:lab,fn,g};
+  const top=(fn,filt=()=>true)=>new Set(P.filter(filt).sort(fn).slice(0,100));
+  TOPS={fame:top(byFame),imp:top((a,b)=>b.ip-a.ip||b.fs-a.fs,p=>p.ip>0),buzz:top((a,b)=>(b.v||0)-(a.v||0),p=>p.v)};
+}
+const inList=(p,k=F.ls)=>!k||!LMAP[k]||LMAP[k].fn(p);
+const baseF=p=>(!F.y0||p.y>=+F.y0)&&(!F.y1||p.y<=+F.y1)&&inList(p);
+function listOpts(sel,blank='Everyone'){
+  return `<option value="">${blank}</option>`+LISTS.map(([g,l])=>`<optgroup label="${esc(g)}">${l.map(([k,lab])=>`<option value="${esc(k)}" ${k===sel?'selected':''}>${esc(lab)}</option>`).join('')}</optgroup>`).join('');
+}
+const listLabel=()=>F.ls&&LMAP[F.ls]?`in “${LMAP[F.ls].l}”`:'';
+
+let LSEL='t2026', LSORT='fame';
+const LSORTS={fame:['Fame',byFame,p=>r0(p.fs)],imp:['Impact',(a,b)=>b.ip-a.ip||b.fs-a.fs,p=>p.ip],buzz:['Buzz (last 60 days)',(a,b)=>(b.v||0)-(a.v||0)||b.fs-a.fs,p=>p.v?fmt(p.v):'—'],leg:['Legacy (languages)',(a,b)=>b.s-a.s,p=>p.s]};
+function vLists(){
+  lists();
+  if(!LMAP[LSEL])LSEL='t2026';
+  const L0=LMAP[LSEL], all=P.filter(L0.fn), mem=all.filter(p=>(!F.y0||p.y>=+F.y0)&&(!F.y1||p.y<=+F.y1));
+  const srt=HASV||LSORT!=='buzz'?LSORT:'fame', S=LSORTS[srt];
+  const ranked=mem.slice().sort(S[1]);
+  const st=(fn,lab,n=10,map)=>{const c=count(mem,fn).slice(0,n);return c.length?`<div><h3>${lab}</h3>${bars(c.map(([k,v])=>[map?map(k):k,v]))}</div>`:''};
+  const living=mem.filter(p=>p.alive).map(p=>p.age).sort((a,b)=>a-b);
+  const pctOf=f=>mem.length?Math.round(mem.filter(f).length/mem.length*100)+'%':'—';
+  const avg=f=>mem.length?Math.round(mem.reduce((s,p)=>s+f(p),0)/mem.length):'—';
+  const relKnown=mem.filter(p=>p.rf).length;
+  $('#app').innerHTML=`<section class="card"><h2>Lists</h2><p class="sub">Pick a list to see where its people come from, what they believe, where they went to school, and how they rank. The same list picker is on the Map, Religion, Schools and Explore pages.</p>
+  <div class="ctl" id="lctl"><div><label>List</label><select id="lsel">${listOpts(LSEL,'—').replace('<option value="">—</option>','')}</select></div>${yearCtl(false)}</div>
+  <div class="tiles">
+   <div class="tile"><b>${fmt(mem.length)}</b><span>people${mem.length<all.length?` (of ${fmt(all.length)})`:''}</span></div>
+   <div class="tile"><b>${pctOf(p=>p.us)}</b><span>American</span></div>
+   <div class="tile"><b>${pctOf(p=>p.g==='F')}</b><span>women</span></div>
+   <div class="tile"><b>${living.length?living[living.length>>1]:'—'}</b><span>median age (living)</span></div>
+   <div class="tile"><b>${avg(p=>p.fs)}</b><span>average fame score</span></div>
+   <div class="tile"><b>${avg(p=>p.ip)}</b><span>average impact points</span></div>
+  </div>
+  <div class="ctl" style="margin-top:12px"><button class="ghost" data-go="map">Open on the full map</button><button class="ghost" data-go="religion">Religion page</button><button class="ghost" data-go="schools">Schools page</button><button class="ghost" data-go="explore">Explore</button></div>
+  </section>
+  <section class="card"><h2>Where they were born</h2><p class="sub">One dot per person, colored by what they're famous for. Click a dot for their card.</p><div id="lmap" style="height:420px;border-radius:10px"></div><div id="lleg" class="legend" style="margin-top:8px"></div></section>
+  <section class="card"><h2>What this list looks like</h2><div class="grid2">
+   ${LSEL==='t2026'?st(p=>p.t26,'TIME100 2026 category',6):''}
+   ${st(p=>p.rf,`Religion <span class="note">(listed for ${fmt(relKnown)} of ${fmt(mem.length)})</span>`,12)}
+   ${st(p=>p.bco,'Born in (country)')}
+   ${st(p=>p.bst,'Born in (U.S. state)')}
+   ${st(p=>p.c,'Kind of famous',14,k=>CATN[k])}
+   ${st(p=>schoolsOf(p,'c',true,'u'),'Undergrad college (where known)')}
+   ${st(p=>gen(p.y),'Generation',8)}
+   ${st(p=>p.g,'Gender',6,k=>GN[k])}
+   ${st(p=>p.pl&&p.pl[0],'Politics (where known)',2,k=>k==='D'?'Democrat':'Republican')}
+   ${st(p=>ZOD[p.z][1]+' '+ZOD[p.z][0],'Star sign',12)}
+  </div></section>
+  <section class="card"><h2>Ranked</h2>
+   <div class="ctl"><div><label>Rank by</label><div class="seg" id="lsort">${Object.entries(LSORTS).filter(([k])=>HASV||k!=='buzz').map(([k,v])=>`<button data-s="${k}" aria-pressed="${srt===k}">${v[0]}</button>`).join('')}</div></div></div>
+   <div style="overflow-x:auto"><table><thead><tr><th class="n">#</th><th>Name</th><th class="n">Fame</th><th class="n">Impact</th>${HASV?'<th class="n">Views, last 60 days</th>':''}<th>Why they score</th></tr></thead><tbody id="lrows"></tbody></table></div>
+   <button class="ghost more" id="lmore" hidden>Show more</button>
+   <p class="note">Fame is 0–100 (higher than that share of everyone on the site). Impact is points for honors and roles, explained on the About page.</p></section>`;
+  let shown=0; const more=()=>{
+    $('#lrows').insertAdjacentHTML('beforeend',ranked.slice(shown,shown+100).map((p,i)=>`<tr class="click" data-id="${p.id}"><td class="n">${shown+i+1}</td><td>${esc(p.n)}<br><span class="note">${esc(short(p))}</span></td><td class="n">${r0(p.fs)}</td><td class="n">${p.ip}</td>${HASV?`<td class="n">${p.v?fmt(p.v):'—'}</td>`:''}<td class="note">${esc(p.ib.slice(0,3).map(x=>x[0]).join(' · '))}</td></tr>`).join(''));
+    shown+=100; $('#lmore').hidden=shown>=ranked.length};
+  more(); $('#lmore').onclick=more;
+  $('#lsel').onchange=e=>{LSEL=e.target.value;vLists()};
+  wireYears($('#lctl'),vLists);
+  $$('#lsort button').forEach(b=>b.onclick=()=>{LSORT=b.dataset.s;vLists()});
+  $$('[data-go]').forEach(b=>b.onclick=()=>{F.ls=LSEL;location.hash=b.dataset.go});
+  // mini map
+  if(MAP){MAP.remove();MAP=null}
+  const dark=matchMedia('(prefers-color-scheme:dark)').matches, surf=getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+  MAP=L.map('lmap',{preferCanvas:true,worldCopyJump:true}).setView([30,0],2);
+  L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${dark?'World_Dark_Gray_Base':'World_Light_Gray_Base'}/MapServer/tile/{z}/{y}/{x}`,{attribution:'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',maxZoom:16}).addTo(MAP);
+  const groups=new Map(), pts=[];
+  for(const p of mem)if(p.bp!=null&&PL[p.bp][1]!=null)(groups.get(p.bp)||groups.set(p.bp,[]).get(p.bp)).push(p);
+  for(const [pi,arr] of groups){arr.sort(byFame);arr.forEach((p,i)=>{const d=0.35*Math.sqrt(i),a=i*2.39996,ll=[PL[pi][1]+d*Math.sin(a),PL[pi][2]+d*Math.cos(a)];pts.push(ll);
+    L.circleMarker(ll,{radius:5,weight:.8,color:surf,fillColor:CATC[p.c[0]],fillOpacity:.9}).bindTooltip(`<b>${esc(p.n)}</b><br>${esc(place(pi))}`,{direction:'top'}).on('click',()=>openP(p)).addTo(MAP)})}
+  if(pts.length)MAP.fitBounds(pts,{padding:[20,20],maxZoom:6});
+  $('#lleg').innerHTML=count(mem,p=>p.c[0]).map(([c,n])=>`<span><i class="dot" style="background:${CATC[c]}"></i>${CATN[c]} ${n}</span>`).join('')+`<span class="note">${fmt(mem.length-pts.length)} without a mapped birthplace</span>`;
+}
+
 /* ---------- routing ---------- */
-const VIEWS={birthday:vBirthday,me:vMe,explore:vExplore,map:vMap,religion:vReligion,schools:vSchools,states:vStates,records:vRecords,about:vAbout};
+const VIEWS={birthday:vBirthday,me:vMe,explore:vExplore,lists:vLists,map:vMap,religion:vReligion,schools:vSchools,states:vStates,records:vRecords,about:vAbout};
 function route(){
   const h=(location.hash.slice(1).split('?')[0])||'birthday';
   $$('nav.tabs a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+h?'page':'false'));
   $('#app').onclick=null; if(h!=='map'&&MAP){MAP.remove();MAP=null}
   (VIEWS[h]||vBirthday)(); window.scrollTo({top:0});
 }
-const byFame=(a,b)=>b.s-a.s;
-function grid(list,n=24,id){
+function grid(list,n=24,extra){
   const k='g'+Math.random().toString(36).slice(2,7);
-  setTimeout(()=>{const el=$('#'+k);if(!el)return;let shown=0;const more=()=>{el.insertAdjacentHTML('beforeend',list.slice(shown,shown+n).map(p=>card(p)).join(''));shown+=n;const b=$('#'+k+'m');if(b)b.hidden=shown>=list.length};more();const b=$('#'+k+'m');if(b)b.onclick=more},0);
+  setTimeout(()=>{const el=$('#'+k);if(!el)return;let shown=0;const more=()=>{el.insertAdjacentHTML('beforeend',list.slice(shown,shown+n).map(p=>card(p,extra?extra(p):'')).join(''));shown+=n;const b=$('#'+k+'m');if(b)b.hidden=shown>=list.length};more();const b=$('#'+k+'m');if(b)b.onclick=more},0);
   return `<div class="people" id="${k}"></div><button class="ghost more" id="${k}m" hidden>Show more</button>`;
 }
 function bars(rows,opt={}){ // rows [label,count,key,isMe]
   const max=Math.max(1,...rows.map(r=>r[1]));
   return `<div class="bars">${rows.map(r=>`<span>${opt.click?`<button data-k="${esc(r[2]??r[0])}" data-f="${opt.click}">${esc(r[0])}</button>`:esc(r[0])}</span><div class="b ${r[3]?'me':''}" style="width:${(r[1]/max*100).toFixed(1)}%"></div><span class="n">${fmt(r[1])}</span>`).join('')}</div>`;
+}
+function bars2(rows,sel){ // [label,total,left]
+  const max=Math.max(1,...rows.map(r=>r[1]));
+  return `<div class="bars">${rows.map(r=>`<span><button data-k="${esc(r[0])}" data-f="sch" ${r[0]===sel?'style="font-weight:700"':''}>${esc(r[0])}</button></span><div style="display:flex;width:${(r[1]/max*100).toFixed(1)}%"><div class="b" style="flex:${r[1]-r[2]} 1 0;border-radius:0"></div>${r[2]?`<div class="b" style="flex:${r[2]} 1 0;background:var(--s2)" title="${r[2]} left without a degree"></div>`:''}</div><span class="n">${fmt(r[1])}${r[2]?` <span class="note">(${r[2]} left)</span>`:''}</span>`).join('')}</div>`;
 }
 function count(list,fn){const m=new Map();for(const p of list){let v=fn(p);if(v==null)continue;for(const k of Array.isArray(v)?v:[v]){if(k==null)continue;m.set(k,(m.get(k)||0)+1)}}return [...m].sort((a,b)=>b[1]-a[1])}
 
@@ -334,15 +465,16 @@ function applyF(list=P){
    &&(!F.g||p.g===F.g)&&(!F.o||p.o===F.o)&&(F.z===undefined||F.z===''||p.z==F.z)&&(F.wd===undefined||F.wd===''||p.wd==F.wd)
    &&(!F.aw||(p.a||[]).includes(F.aw))&&(!F.pl||(p.pl&&p.pl[0]===F.pl))&&(!F.life||(F.life==='a'?p.alive:!p.alive))&&(!F.us||(F.us==='us'?p.us:!p.us))
    &&(!F.city||p.bcity===F.city||p.rcity===F.city)&&(!F.school||(p.edu||[]).some(e=>e[0]===F.school)||schoolsOf(p,'c',true,'all').includes(F.school)||schoolsOf(p,'h').includes(F.school))
-   &&(!F.y0||p.y>=+F.y0)&&(!F.y1||p.y<=+F.y1));
+   &&(!F.y0||p.y>=+F.y0)&&(!F.y1||p.y<=+F.y1)&&inList(p));
 }
 const YPRE=[['','All years'],['1900','Since 1900'],['1950','Since 1950'],['1980','Since 1980'],['2000','Since 2000']];
-function yearCtl(){
-  return `<div><label>Born from</label><input type="number" class="yin" data-y="y0" min="1800" max="2026" value="${esc(F.y0||'')}" placeholder="1800" style="width:90px"></div>
+function yearCtl(withList=true){
+  return (withList?`<div><label>List</label><select class="lsel">${listOpts(F.ls)}</select></div>`:'')+`<div><label>Born from</label><input type="number" class="yin" data-y="y0" min="1800" max="2026" value="${esc(F.y0||'')}" placeholder="1800" style="width:90px"></div>
   <div><label>to</label><input type="number" class="yin" data-y="y1" min="1800" max="2026" value="${esc(F.y1||'')}" placeholder="2026" style="width:90px"></div>
   <div class="chips yp">${YPRE.map(([v,l])=>`<button class="chip" data-y0="${v}" aria-pressed="${(F.y0||'')===v&&!F.y1}">${l}</button>`).join('')}</div>`;
 }
 function wireYears(root,onChange){
+  $$('.lsel',root).forEach(el=>el.addEventListener('change',()=>{if(el.value)F.ls=el.value;else delete F.ls;onChange()}));
   $$('.yin',root).forEach(el=>el.addEventListener('change',()=>{const v=el.value.trim();if(v)F[el.dataset.y]=v;else delete F[el.dataset.y];syncYears(root);onChange()}));
   $$('.yp .chip',root).forEach(b=>b.onclick=()=>{if(b.dataset.y0)F.y0=b.dataset.y0;else delete F.y0;delete F.y1;syncYears(root);onChange()});
 }
@@ -350,8 +482,9 @@ function syncYears(root){
   $$('.yin',root).forEach(el=>el.value=F[el.dataset.y]||'');
   $$('.yp .chip',root).forEach(b=>b.setAttribute('aria-pressed',(F.y0||'')===b.dataset.y0&&!F.y1));
 }
-const yearLabel=()=>F.y0&&F.y1?`born ${F.y0}–${F.y1}`:F.y0?`born since ${F.y0}`:F.y1?`born by ${F.y1}`:'';
-const SORTS={fame:[byFame,'Most famous'],old:[(a,b)=>a.b<b.b?-1:1,'Oldest first'],young:[(a,b)=>a.b>b.b?-1:1,'Youngest first'],tall:[(a,b)=>(b.h||0)-(a.h||0),'Tallest'],short:[(a,b)=>(a.h||999)-(b.h||999),'Shortest'],mar:[(a,b)=>b.nm-a.nm||b.s-a.s,'Most marriages'],kids:[(a,b)=>(b.k||0)-(a.k||0),'Most kids'],az:[(a,b)=>a.n.localeCompare(b.n),'A–Z']};
+const yearOnly=()=>F.y0&&F.y1?`born ${F.y0}–${F.y1}`:F.y0?`born since ${F.y0}`:F.y1?`born by ${F.y1}`:'';
+const yearLabel=()=>[listLabel(),yearOnly()].filter(Boolean).join(', ');
+const SORTS={fame:[byFame,'Fame score'],imp:[(a,b)=>b.ip-a.ip||b.fs-a.fs,'Impact score'],buzz:[(a,b)=>(b.v||0)-(a.v||0)||b.fs-a.fs,'Most-read, last 60 days'],leg:[(a,b)=>b.s-a.s,'Most languages (legacy)'],old:[(a,b)=>a.b<b.b?-1:1,'Oldest first'],young:[(a,b)=>a.b>b.b?-1:1,'Youngest first'],tall:[(a,b)=>(b.h||0)-(a.h||0),'Tallest'],short:[(a,b)=>(a.h||999)-(b.h||999),'Shortest'],mar:[(a,b)=>b.nm-a.nm||b.s-a.s,'Most marriages'],kids:[(a,b)=>(b.k||0)-(a.k||0),'Most kids'],az:[(a,b)=>a.n.localeCompare(b.n),'A–Z']};
 function vExplore(){
   lists();
   const rel=['Jewish (religion or heritage)',...RELS];
@@ -463,7 +596,7 @@ let RSEL=null;
 const inRel=(p,r)=>r===JEWH?!!p.jw:(p.rf||[]).includes(r);
 function vReligion(){
   lists();
-  const base=P.filter(p=>(!F.y0||p.y>=+F.y0)&&(!F.y1||p.y<=+F.y1));
+  const base=P.filter(baseF);
   const known=base.filter(p=>p.rf), fam=count(known,p=>p.rf);
   if(!RSEL||!(fam.some(f=>f[0]===RSEL)||RSEL===JEWH))RSEL=fam.length?fam[0][0]:JEWH;
   const sel=RSEL, mem=base.filter(p=>inRel(p,sel)).sort(byFame);
@@ -520,19 +653,23 @@ const TRAINRX=/\bstudio\b|playhouse|dramatic arts|theatre and film institute|act
 // u = undergrad, g = grad school or higher, t = acting/arts training, h = high school
 function eduLevel(e){
   if(e[3]===1)return 'h'; if(e[3]===2)return 'p';
+  if(e[5]!=null){ if(TRAINRX.test(e[0])&&e[6]!==1&&!e[1])return 't'; return e[5]; }
   const k=degKind(e[1]); if(k==='BA')return 'u'; if(k)return 'g';
   if(GRADRX.test(e[0]))return 'g'; if(TRAINRX.test(e[0]))return 't'; return 'u';
 }
-const LEVN={u:'Undergrad',g:'Grad school+',t:'Acting/arts training'};
+const LEVN={u:'Undergrad',g:'Grad school',ug:'Undergrad and grad school','?':'College (level unknown)',t:'Acting/arts training'};
+const schoolKey=(e,comb=SCOMB)=>e[3]===1?e[0]+(e[4]?` (${e[4]})`:''):comb?parentU(e[0]):e[0];
+// did this person leave school s without a degree? (every matching entry says so)
+function leftSchool(p,s){const m=(p.edu||[]).filter(e=>e[3]!==2&&schoolKey(e)===s&&(SMODE==='h'||SLEV==='all'||eduLevel(e).includes(SLEV)));return m.length>0&&m.every(e=>e[6]===-1)}
 function schoolsOf(p,mode=SMODE,comb=SCOMB,lev=SLEV){
   const out=new Set();
-  for(const e of p.edu||[]){ if(e[3]===2||(mode==='h')!==(e[3]===1))continue; if(mode!=='h'&&lev!=='all'&&eduLevel(e)!==lev)continue; out.add(e[3]?e[0]+(e[4]?` (${e[4]})`:''):comb?parentU(e[0]):e[0]) }
+  for(const e of p.edu||[]){ if(e[3]===2||(mode==='h')!==(e[3]===1))continue; if(mode!=='h'&&lev!=='all'&&!eduLevel(e).includes(lev))continue; out.add(e[3]?e[0]+(e[4]?` (${e[4]})`:''):comb?parentU(e[0]):e[0]) }
   return [...out];
 }
 const inSchool=(p,s)=>schoolsOf(p).includes(s);
 function vSchools(){
   lists();
-  const base=P.filter(p=>(!F.y0||p.y>=+F.y0)&&(!F.y1||p.y<=+F.y1)&&(!SCAT||p.c.includes(SCAT)));
+  const base=P.filter(p=>baseF(p)&&(!SCAT||p.c.includes(SCAT)));
   const withS=base.filter(p=>schoolsOf(p).length);
   const top=count(withS,p=>schoolsOf(p));
   if(!SSEL||!top.some(t=>t[0]===SSEL))SSEL=top.length?top[0][0]:null;
@@ -540,7 +677,7 @@ function vSchools(){
   const all=top.map(t=>t[0]).sort();
   const lbl=SMODE==='h'?'high school':SLEV==='u'?'undergrad college':SLEV==='g'?'grad school':SLEV==='t'?'acting or arts school':'college';
   const st=(l,fn,lab,n=10,map)=>{const c=count(l,fn).slice(0,n);return c.length?`<div><h3>${lab}</h3>${bars(c.map(([k,v])=>[map?map(k):k,v]))}</div>`:''};
-  const myEdu=p=>(p.edu||[]).filter(e=>!e[3]&&(SLEV==='all'||eduLevel(e)===SLEV)&&(SCOMB?parentU(e[0]):e[0])===sel);
+  const myEdu=p=>(p.edu||[]).filter(e=>!e[3]&&(SLEV==='all'||eduLevel(e).includes(SLEV))&&(SCOMB?parentU(e[0]):e[0])===sel);
   const catTop=Object.keys(CATN).filter(c=>c!=='oth').map(c=>[c,count(withS.filter(p=>p.c.includes(c)),p=>schoolsOf(p)).slice(0,3)]).filter(x=>x[1].length);
   const collegeKnown=base.filter(p=>schoolsOf(p,'c',true).length);
   const ivyRows=IVY.map(u=>[u,collegeKnown.filter(p=>schoolsOf(p,'c',true).includes(u)).length,u]).sort((a,b)=>b[1]-a[1]);
@@ -554,20 +691,20 @@ function vSchools(){
    <div><label>Type</label><div class="seg" id="smode">${[['c','Colleges'],['h','High schools']].map(([k,l])=>`<button data-sm="${k}" aria-pressed="${SMODE===k}">${l}</button>`).join('')}</div></div>
    <div><label>Kind of famous</label><select id="scat">${opts(Object.entries(CATN),SCAT,'Everyone')}</select></div>
    <div><label>Find a school</label><input id="sfind" list="dlS" placeholder="e.g. Juilliard School"></div>
-   ${SMODE==='c'?`<div><label>Level</label><div class="seg" id="slev">${[['all','All'],['u','Undergrad'],['g','Grad school+'],['t','Acting/arts training']].map(([k,l])=>`<button data-sl="${k}" aria-pressed="${SLEV===k}">${l}</button>`).join('')}</div></div>`:''}
+   ${SMODE==='c'?`<div><label>Level</label><div class="seg" id="slev">${[['all','All'],['u','Undergrad'],['g','Grad school'],['t','Acting/arts training']].map(([k,l])=>`<button data-sl="${k}" aria-pressed="${SLEV===k}">${l}</button>`).join('')}</div></div>`:''}
    ${SMODE==='c'?`<div><label><input type="checkbox" id="scomb" ${SCOMB?'checked':''} style="min-height:0;vertical-align:-2px"> Count law, business and grad schools as part of their university</label></div>`:''}
    ${yearCtl()}
   </div><datalist id="dlS">${all.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
-  <div class="grid2"><div><h3>Most famous alumni</h3>${bars(top.slice(0,25).map(([k,n])=>[k,n,k,k===sel]),{click:'sch'})}</div>
+  <div class="grid2"><div><h3>Most famous alumni</h3><div class="legend" style="margin-bottom:6px"><span><i class="dot" style="background:var(--s1)"></i>Graduated (or not known)</span><span><i class="dot" style="background:var(--s2)"></i>Attended, left without a degree (dropped out or transferred)</span></div>${bars2(top.slice(0,25).map(([k,n])=>[k,n,withS.filter(p=>schoolsOf(p).includes(k)&&leftSchool(p,k)).length]),sel)}</div>
   <div>${sel?`<h3>${esc(sel)}</h3><div class="tiles">
     <div class="tile"><b>${fmt(alum.length)}</b><span>famous alumni</span></div>
     <div class="tile"><b>${fmt(alum.filter(p=>p.alive).length)}</b><span>still living</span></div>
     <div class="tile"><b>${fmt(alum.filter(p=>(p.a||[]).some(a=>['Oscar','Emmy','Grammy','Tony','Nobel','Pulitzer'].includes(a))).length)}</b><span>won an Oscar, Emmy, Grammy, Tony, Nobel or Pulitzer</span></div>
-    <div class="tile"><b>${fmt(alum.filter(p=>p.c[0]==='inf').length)}</b><span>infamous</span></div></div>
+    <div class="tile"><b>${fmt(alum.filter(p=>leftSchool(p,sel)).length)}</b><span>attended but left without a degree</span></div></div>
     ${st(alum,p=>p.c,'What they\'re famous for',8,k=>CATN[k])}
-    ${SMODE==='c'?st(alum,p=>myEdu(p).map(e=>degKind(e[1])),'Degrees (where listed)',6,k=>DN[k])+st(alum,p=>myEdu(p).map(e=>e[2]),'What they studied (where listed)',8):''}
+    ${SMODE==='c'?st(alum,p=>myEdu(p).map(e=>degKind(e[1])).filter(k=>SLEV==='u'?k==='BA':SLEV==='g'?k&&k!=='BA':true),'Degrees (where listed)',6,k=>DN[k])+st(alum,p=>myEdu(p).map(e=>e[2]),'What they studied (where listed)',8):''}
     ${st(alum,p=>p.bst,'Where they were born',6)}`:''}</div></div></section>
-  ${sel?`<section class="card"><h2>Famous ${lbl==='college'?'alumni':'graduates'} of ${esc(sel)}</h2><div class="ctl"><button class="ghost" id="sgo">Open in Explore</button></div>${grid(alum,24)}
+  ${sel?`<section class="card"><h2>Famous ${lbl==='college'?'alumni':'graduates'} of ${esc(sel)}</h2><div class="ctl"><button class="ghost" id="sgo">Open in Explore</button></div>${grid(alum,24,p=>leftSchool(p,sel)?'<br><span class="tag" style="border-color:var(--s2);color:var(--s2)">Left without a degree</span>':'')}
    <div class="grid2" style="margin-top:12px">${st(alum,p=>Math.floor(p.y/10)*10+'s','Born by decade',20)}</div></section>`:''}
   <section class="card"><h2>Top ${lbl}s for each kind of famous</h2><p class="sub">The three ${lbl}s with the most famous alumni in each group. Tap one to look at it.</p>
    <div style="overflow-x:auto"><table><tbody>${catTop.map(([c,l])=>`<tr><td>${CATN[c]}</td>${l.map(([s,n])=>`<td><button class="lnk" data-f="sch" data-k="${esc(s)}">${esc(s)}</button> <span class="note">${n}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
@@ -633,6 +770,18 @@ function vAbout(){
    <div class="tile"><b>${n(p=>p.pl)}</b><span>with a party or endorsement</span></div>
    <div class="tile"><b>${n(p=>p.h)}</b><span>with height</span></div>
   </div>
+  <h3>Fame and impact scores</h3>
+  <p><b>Fame score (0–100)</b> averages two percentiles, each against everyone on the site:</p>
+  <ul><li><b>Legacy:</b> how many language editions of Wikipedia have an article about them. Slow-moving, worldwide, favors people famous for a long time.</li>
+  <li><b>Buzz:</b> how many times their English Wikipedia page was read in the 60 days before this data was pulled (October–December 2026). Favors who's famous right now.</li></ul>
+  <p>A score of 90 means they rank above 90% of the people here. Sorting by "most famous" anywhere on the site uses this score. It's in the spirit of MIT's <a href="https://pantheon.world/">Pantheon</a> project, which also blends languages and page views.</p>
+  <p><b>Impact score</b> is points for things that took more than fame, added up:</p>
+  <ul><li><b>Offices:</b> U.S. president 25, Pope 20, head of state or government 15, U.S. vice president or Supreme Court justice 12, Cabinet secretary 6, senator or governor 5, First Lady 4, big-city mayor 3, U.S. representative 2.</li>
+  <li><b>Honors:</b> Nobel 12, EGOT 8 (on top of the four awards), Oscar, Pulitzer or Medal of Freedom 6, Kennedy Center Honors, Congressional Gold Medal or MacArthur 5, Emmy, Grammy, Tony, MVP or a hall of fame 3, Golden Globe or Heisman 2, Walk of Fame 1.</li>
+  <li><b>TIME100:</b> 4 per year on the list, up to 5 years.</li>
+  <li><b>Business:</b> CEO or founder of a major company or group 3–6, a net worth of $1B+ 3, $10B+ 5, $100B+ 8.</li></ul>
+  <p>Infamous people get a fame score but no impact score. Impact only counts what Wikidata records, so it misses a lot (TIME100 picks before 2017 are spotty, and many awards are unrecorded). The person's card shows exactly where their points come from.</p>
+  <p><b>TIME100 2026</b> is the list on <a href="https://time.com/collection/100-most-influential-people/2026/">time.com</a>, matched by name to Wikidata. 89 of the 99 honorees (pairs counted separately) are here; the other 10 are lesser-known scientists, activists and officials with no Wikidata entry or no birth date on it. Earlier years come from Wikidata.</p>
   <h3>Things to know</h3>
   <ul>
    <li><b>Missing isn't "no".</b> If someone has no religion or orientation listed, Wikidata just doesn't record it. Only about 1 in 25 people has orientation listed, so the counts are small.</li>

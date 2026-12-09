@@ -9,12 +9,22 @@ Live page: https://zachzc3.github.io/celebs-like-us/
 - **Just like me:** fill in any of birthday, gender, birth state, state you grew up in, hometown, religion, Jewish
   heritage, orientation, school, degree, major, politics, times married/divorced, age at first marriage, kids, height
   and favorite team. Get your closest celebrity matches and a row for each trait.
-- **Explore:** filter all ~12,500 people by kind of famous (actors, athletes, musicians, politicians, writers,
+- **Explore:** filter all ~12,800 people by kind of famous (actors, athletes, musicians, politicians, writers,
   business, science, infamous and more), state, city, school, religion, gender, orientation, star sign, weekday,
   award (EGOT, Oscar, Nobel, Hall of Fame...), politics, living or dead and nationality, with breakdown charts.
 - **Map:** one dot per person, colored by kind of famous (tap a color to hide it), at where they were born and/or grew up, with a religion filter and a birth-year range (e.g. born since 1900).
 - **Religion:** how many famous people of each faith, the denominations listed, who's in each, faith by kind of famous, and faith share by decade born. Also takes a birth-year range.
 - **Schools:** colleges (all, undergrad only, grad school and up, or acting/arts training) or high schools ranked by famous alumni (optionally rolling law, business and grad schools into their university), each school's alumni, what they're famous for, degrees, majors and birthplaces, the top schools for each kind of famous, and an Ivy League breakdown.
+- **Lists:** pick a list (TIME100 2026 or past years, top 100 by fame or impact, presidents, Supreme Court justices,
+  senators, governors, world leaders, billionaires, CEOs, founders, each award, the infamous) and see a world map of
+  where they were born, their religions, countries, states, colleges, generations and politics, ranked by fame or impact.
+  The same list picker filters the Map, Religion, Schools and Explore pages.
+- **Fame score (0-100):** the average of two percentiles: legacy (how many Wikipedia languages cover them) and buzz
+  (English Wikipedia page views over the last 60 days, once downloaded).
+- **Impact score:** points for offices (president 25, head of state 15, justice 12...), honors (Nobel 12, Oscar 6...),
+  TIME100 years, running or founding major companies and net worth. Each card shows the breakdown. Infamous people get none.
+- **College levels:** each college is marked undergrad or grad school (from degrees, dates, ages and school names),
+  and people who left without a degree (dropped out or transferred) are shown in a second color on the Schools page.
 - **Birth-year range** (from / to, plus quick picks like "Since 1900") also works on Explore.
 - **By state** and **Records** (most marriages, divorces, kids, youngest/oldest first marriage, tallest, shortest,
   longest marriages, EGOT winners).
@@ -27,4 +37,6 @@ criminal conviction, 110+ for anyone. `scripts/curated.py` adds hand-checked "gr
 political endorsements.
 
 Rebuild: `cd scripts && python fetch.py && python fetch2.py && python extra.py && python mul.py && python schooltypes.py && python build.py`,
-then copy `data.json` to the repo root.
+then `supp.py` and `supp2.py` (TIME100 people and impact data; `time2026.py` holds the 2026 list read from time.com),
+`enwiki.py`, `infobox.py` (education lines from Wikipedia infoboxes) and `pv2.py` (page views), then `build.py` again,
+and copy `data.json` to the repo root.

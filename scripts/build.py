@@ -1,9 +1,16 @@
 import json, re, collections, urllib.parse
 from curated import RAISED, FAN, POL
-def J(n): return json.load(open(f'raw/{n}.json',encoding='utf-8'))
+import os
+def J(n):
+    d=json.load(open(f'raw/{n}.json',encoding='utf-8'))
+    if os.path.exists(f'raw/{n}_x.json'):
+        x=json.load(open(f'raw/{n}_x.json',encoding='utf-8'))
+        if isinstance(d,dict): d.update(x)
+        else: d=d+x
+    return d
 def qid(u): return u.rsplit('/',1)[-1]
 L={}
-for f in ('_labels3','_labels_mul','_labels','_labels2'):
+for f in ('_labels3','_labels_mul','_labels_x','_labels','_labels2'):
     for r in J(f): L[qid(r['x']['value'])]=r['l']['value']
 def lab(v): return L.get(qid(v['value']))
 def yr(v):
@@ -54,7 +61,7 @@ for r in J('people'):
         e=people[p]
     else:
         e=people[p]={'id':p,'n':r.get('name',{}).get('value',L.get(p,p)),'d':r.get('desc',{}).get('value',''),'s':int(r['sl']['value'])}
-    b=yr(r['bd']); 
+    b=yr(r['bd']) if 'bd' in r else None
     if b and ('b' not in e or b<e['b']): e['b']=b
     if 'dd' in r and 'x' not in e: e['x']=yr(r['dd'])
     if 'bp' in r and 'bp' not in e: e['bp']=P_(qid(r['bp']['value']))
@@ -75,6 +82,10 @@ multi('cit','cit'); multi('occ','occ'); multi('rel','rel'); multi('orient','ori'
 for e in people.values():
     e['us']= 'United States' in e.get('cit',[]) or 'United States of America' in e.get('cit',[])
 # education
+import os
+from edulevel import classify
+ENW=J('_enwiki'); IB=J('_infobox') if os.path.exists('raw/_infobox.json') else {}
+META={}
 for r in J('edu'):
     p=qid(r['p']['value'])
     if p not in people: continue
@@ -83,6 +94,11 @@ for r in J('edu'):
     e=people[p]; lst=e.setdefault('edu',[])
     deg=lab(r['deg']) if 'deg' in r else None; maj=lab(r['maj']) if 'maj' in r else None
     hs=is_hs(s)
+    m=META.setdefault((p,nm),{'name':nm,'title':urllib.parse.unquote(ENW.get(s,'')).replace('_',' ') or None,'degs':set(),'starts':[],'ends':[],'whys':set()})
+    if deg: m['degs'].add(deg)
+    for f,k in (('start','starts'),('end','ends')):
+        if f in r and re.match(r'\d{4}',r[f]['value']): m[k].append(int(r[f]['value'][:4]))
+    if 'why' in r: m['whys'].add(qid(r['why']['value']))
     ex=[x for x in lst if x[0]==nm]
     if ex:
         if deg and not ex[0][1]: ex[0][1]=deg
@@ -93,6 +109,14 @@ for r in J('edu'):
     if hs and 'rp' not in e and PL.get(s,{}).get('ci'):
         pe=PL[s]; ck=('HS', pe['ci'], pe.get('st'))
         e['rp']=addplace(ck, pe['ci'], pe.get('ll'), pe.get('st'), pe.get('co')); e['rs']='h'
+for p,e in people.items():
+    cols=[x for x in e.get('edu',[]) if x[3]==0]
+    if not cols: continue
+    ents=[META[(p,x[0])] for x in cols]
+    classify(int(e['b'][:4]) if e.get('b') else None, ents, IB.get(p))
+    for x,m in zip(cols,ents):
+        while len(x)<5: x.append(None)
+        x.append(m['lev']); x.append(m['done'])
 # spouses
 for r in J('spouse'):
     p=qid(r['p']['value'])
@@ -181,7 +205,7 @@ for e in people.values():
     a=set()
     for w in e.pop('aw',[]):
         lw=w.lower()
-        for code,rx in [('Oscar',r'^academy award for|^academy honorary award|academy juvenile award'),('Emmy',r'emmy award'),('Grammy',r'grammy'),('Tony',r'^tony award|special tony'),('Golden Globe',r'golden globe'),('Nobel',r'nobel'),('Pulitzer',r'pulitzer'),('Medal of Freedom',r'presidential medal of freedom'),('Kennedy Center Honors',r'kennedy center honors'),('Walk of Fame',r'walk of fame'),('Hall of Fame',r'hall of fame'),('MVP',r'most valuable player|mvp'),('Heisman',r'heisman'),('Congressional Gold Medal',r'congressional gold medal'),('MacArthur',r'macarthur')]:
+        for code,rx in [('Oscar',r'^academy award for|^academy honorary award|academy juvenile award'),('Emmy',r'emmy award'),('Grammy',r'grammy'),('Tony',r'^tony award|special tony'),('Golden Globe',r'golden globe'),('Nobel',r'^nobel|(?<!ig )nobel prize|nobel memorial'),('Pulitzer',r'pulitzer'),('Medal of Freedom',r'presidential medal of freedom'),('Kennedy Center Honors',r'kennedy center honors'),('Walk of Fame',r'walk of fame'),('Hall of Fame',r'hall of fame'),('MVP',r'most valuable player|mvp'),('Heisman',r'heisman'),('Congressional Gold Medal',r'congressional gold medal'),('MacArthur',r'macarthur')]:
             if re.search(rx,lw): a.add(code)
     o2=e.get('occ',[])
     if {'Oscar','Emmy','Grammy','Tony'}<=a: a.add('EGOT')
@@ -193,6 +217,58 @@ for e in people.values():
     g=(e.get('g') or '').lower()
     e['g']={'male':'M','female':'F','non-binary':'NB','trans woman':'TW','trans man':'TM','genderfluid':'GF','genderqueer':'GQ'}.get(g,'O' if g else None)
     if e['g'] is None: e.pop('g')
+# ---- impact inputs: Time 100, offices, CEO/founder, net worth
+from time2026 import T2026
+T26=json.load(open('raw/_time2026.json',encoding='utf-8'))
+for r in J('_t100'):
+    p=qid(r['p']['value'])
+    if p in people and 't' in r:
+        y=int(r['t']['value'][:4]); l=people[p].setdefault('t1',[])
+        if y not in l: l.append(y)
+for n,v in T26.items():
+    if n in ('Rachel Foster','Luciano Moreira','Sabrina Walter'): continue
+    e=people.get(v['q'])
+    if e:
+        l=e.setdefault('t1',[])
+        if 2026 not in l: l.append(2026)
+        e['t26']=v['cat']
+for e in people.values():
+    if 't1' in e: e['t1']=sorted(e['t1'])
+HK={}
+for r in J('_poskind'): HK.setdefault(qid(r['x']['value']),set()).add(qid(r['k']['value']))
+STATES='alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming'
+OFF={'Q11696':'POTUS','Q11699':'VPOTUS','Q11201':'SCOTUS','Q11165895':'SCOTUS','Q4416090':'Senator','Q13218630':'Rep','Q19546':'Pope','Q7166256':'First Lady'}
+for r in J('_pos'):
+    p=qid(r['p']['value']); e=people.get(p)
+    if not e: continue
+    x=qid(r['pos']['value']); l=(L.get(x) or '').lower(); code=OFF.get(x)
+    if not code:
+        if re.match(r'^governor of ('+STATES+r')$', l): code='Governor'
+        elif re.match(r'^(associate justice of the supreme court of the united states|chief justice of the united states)$', l): code='SCOTUS'
+        elif re.match(r'^united states secretary of|^united states attorney general$|^white house chief of staff$', l): code='Cabinet'
+        elif re.match(r'^mayor of (new york city|los angeles|chicago|houston|philadelphia|san francisco|boston|minneapolis)$', l): code='Mayor'
+        elif x in HK and not re.search(r'acting|deputy|vice|first lady|spouse|regent|consort', l): code='Leader'
+    if code:
+        o=e.setdefault('of',[])
+        if code not in o: o.append(code)
+def orgs(name,key):
+    tmp={}
+    for r in J(name):
+        p=qid(r['p']['value'])
+        if p in people:
+            o=L.get(qid(r['org']['value']))
+            if o and not re.match(r'^Q\d+$',o): tmp.setdefault(p,{})[o]=int(r['osl']['value'])
+    for p,d in tmp.items(): people[p][key]=sorted(d,key=lambda k:-d[k])[:3]; people[p][key+'s']=max(d.values())
+orgs('_ceo','ceo'); orgs('_found','fd')
+W={}
+for r in J('_worth'):
+    p=qid(r['p']['value']); t=r.get('t',{}).get('value','0000')
+    if p in people and (p not in W or t>W[p][0]): W[p]=(t,float(r['v']['value']))
+for p,(t,v) in W.items():
+    if v>=1e8: people[p]['nw']=round(v/1e9,1); people[p]['nwy']=int(t[:4]) if t[:4].isdigit() and t[:4]!='0000' else None
+VW=json.load(open('raw/_views.json',encoding='utf-8')) if os.path.exists('raw/_views.json') else {}
+for p,v in VW.items():
+    if p in people and v: people[p]['v']=v
 # curated
 byname={}
 for e in people.values():

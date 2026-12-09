@@ -25,7 +25,7 @@ Q = {
  "occ": "SELECT ?p ?v WHERE { %s ?p wdt:P106 ?v }",
  "rel": "SELECT ?p ?v WHERE { %s ?p wdt:P140 ?v }",
  "orient": "SELECT ?p ?v WHERE { %s ?p wdt:P91 ?v }",
- "edu": "SELECT ?p ?v ?deg ?maj ?end WHERE { %s ?p p:P69 ?st . ?st ps:P69 ?v . OPTIONAL { ?st pq:P512 ?deg } OPTIONAL { ?st pq:P812 ?maj } OPTIONAL { ?st pq:P582 ?end } }",
+ "edu": "SELECT ?p ?v ?deg ?maj ?start ?end ?why WHERE { %s ?p p:P69 ?st . ?st ps:P69 ?v . OPTIONAL { ?st pq:P512 ?deg } OPTIONAL { ?st pq:P812 ?maj } OPTIONAL { ?st pq:P580 ?start } OPTIONAL { ?st pq:P582 ?end } OPTIONAL { ?st pq:P1534 ?why } }",
  "party": "SELECT ?p ?v WHERE { %s ?p wdt:P102 ?v }",
  "spouse": "SELECT ?p ?v ?s ?e ?why WHERE { %s ?p p:P26 ?st . ?st ps:P26 ?v . OPTIONAL { ?st pq:P580 ?s } OPTIONAL { ?st pq:P582 ?e } OPTIONAL { ?st pq:P1534 ?why } }",
  "nkids": "SELECT ?p ?v WHERE { %s ?p wdt:P1971 ?v }",
