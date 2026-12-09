@@ -332,7 +332,7 @@ function vLists(){
 /* ---------- Wikipedia map: our people placed on the map of all of Wikipedia (from the wikipedia-map site) ---------- */
 const WMBASE='../wikipedia-map';
 let WM=null, WV=null, WSEL=null, WPATH=null, WCOL='cat';
-function wmScript(){return window.WikiMap?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=WMBASE+'/map.js?v=2';s.onload=ok;s.onerror=()=>no(new Error('map.js'));document.head.appendChild(s)})}
+function wmScript(){return window.WikiMap?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=WMBASE+'/map.js?v=3';s.onload=ok;s.onerror=()=>no(new Error('map.js'));document.head.appendChild(s)})}
 async function loadWM(){
   if(WM)return WM;
   await wmScript();
@@ -409,7 +409,7 @@ function netInit(){
   const legend=()=>{$('#nleg').innerHTML=WCOL==='cat'?Object.keys(CATN).map(k=>`<span style="white-space:nowrap;margin-right:10px"><i class="dot" style="background:${CATC[k]}"></i> ${CATN[k]}</span>`).join(' '):'People colored by the Wikipedia continent they sit in. Grey dots are other articles.'};
   legend();
   $$('#ncol button').forEach(b=>b.onclick=()=>{WCOL=b.dataset.c;$$('#ncol button').forEach(x=>x.setAttribute('aria-pressed',x===b));legend();WV.redraw()});
-  $$('#nlay button').forEach(b=>b.onclick=async()=>{if(b.dataset.l===D.layout)return;await D.setLayout(b.dataset.l);$$('#nlay button').forEach(x=>x.setAttribute('aria-pressed',x===b));WV.redraw()});
+  $$('#nlay button').forEach(b=>b.onclick=async()=>{if(!await WikiMap.switchLayout(D,b.dataset.l,$('#nwrap'),b))return;$$('#nlay button').forEach(x=>x.setAttribute('aria-pressed',x===b));WV.redraw()});
   const names=WM.ours.slice().reverse().map(i=>P[of[i]].n);
   $('#nctl').insertAdjacentHTML('beforeend',`<datalist id="dlNet">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`);
   const byName=s=>{s=(s||'').trim().toLowerCase();const p=P.find(p=>p.lc===s);return p&&at[p.i]>=0?p.i:null};
