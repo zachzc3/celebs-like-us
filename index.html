@@ -97,6 +97,14 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 40px;color:var(--mute);font
 .fpair{display:grid;grid-template-columns:44px 44px minmax(0,1fr);gap:6px;align-items:center;text-align:left;font:inherit;color:inherit;background:none;border:1px solid var(--grid);border-radius:10px;padding:8px;cursor:pointer}
 .fpair .ph{width:44px;height:44px;border-radius:50%;background:var(--grid) center/cover no-repeat}
 .fpair .tx{font-size:12.5px;line-height:1.3;min-width:0}.fpair .tx b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.twin{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start}
+.twin>.ph{aspect-ratio:4/5;border-radius:10px;background:var(--grid) center 20%/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:52px;font-weight:600;color:var(--mute)}
+.twin h2{font-size:34px;line-height:1.1;margin:2px 0 6px}.twin h3{margin:14px 0 6px;font-size:14px}
+.tally{font-weight:600;margin:0}
+.twin ul{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px 18px}.twin li::before{font-weight:700;margin-right:6px}
+.yes li::before{content:"✓";color:var(--s3)}.no li{color:var(--mute)}.no li::before{content:"≠"}
+.twin .btn{margin-top:14px;min-height:42px}
+@media (max-width:560px){.twin{grid-template-columns:minmax(0,1fr);gap:14px}.twin>.ph{aspect-ratio:1/1}.twin h2{font-size:28px}}
 </style>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23d9700b'/><text x='16' y='22.5' font-family='Arial,sans-serif' font-size='18' font-weight='800' text-anchor='middle' fill='%23fff'>Cl</text></svg>">
 <meta property="og:type" content="website">
@@ -144,6 +152,36 @@ const CATN={inf:'Infamous',ath:'Athletes',mus:'Musicians',act:'Actors',com:'Come
 const GN={M:'Male',F:'Female',NB:'Non-binary',TW:'Trans woman',TM:'Trans man',GF:'Genderfluid',GQ:'Genderqueer',O:'Other'};
 const AWARDS=['EGOT','Oscar','Emmy','Grammy','Tony','Golden Globe','Nobel','Pulitzer','Medal of Freedom','Kennedy Center Honors','Congressional Gold Medal','MacArthur','Hall of Fame','Walk of Fame','MVP','Heisman'];
 const TODAY=new Date();
+// What someone is mainly known for: the kinds of fame named first in their one-line description (up to two).
+const MAINRX={
+ ath:/player|athlete|boxer|wrestler|swimmer|golfer|racing driver|race car|racecar|tennis|skater|gymnast|sprinter|runner|cyclist|skier|snowboarder|jockey|fighter|martial art|olympic|quarterback|pitcher|bodybuilder|fencer|rower|surfer|track and field|hurdler|jumper|thrower|decathlete|weightlifter|\bcoach|climber|bowler|footballer/,
+ mus:/singer|musician|rapper|songwriter|composer|guitarist|pianist|record producer|drummer|bassist|disc jockey|\bdj\b|bandleader|conductor|violinist|saxophonist|trumpeter|organist|cellist|hip hop|music/,
+ act:/\bactor|\bactress|stunt/, com:/comedian|comedienne|humorist|stand-up|\bcomic\b/,
+ dir:/director|film(?:\s\w+)*? producer|television producer|filmmaker|film-maker|animator|cinematographer|showrunner|screenwriter/,
+ pol:/politic|governor|legislator|lawmaker|diplomat|judge|jurist|justice|lawyer|attorney|president|senator|congress|representative|minister|chancellor|premier|statesman|stateswoman|statesperson|mayor|activist|revolutionary|dictator|leader of|founding father|first lady|monarch|emperor|empress|\bking\b|\bqueen\b|\bprince|pharaoh|sovereign|\bruler\b|caliph|sultan|\bpope\b|religious leader|prophet/,
+ wri:/writer|novelist|\bpoet|author|playwright|dramatist|essayist|journalist|columnist|biographer|cartoonist|philosopher|theologian|historian/,
+ biz:/business|entrepreneur|executive|investor|\bceo\b|banker|financier|industrialist|manufacturer|philanthropist|real estate|magnate|founder of/,
+ sci:/scientist|physicist|chemist|mathematician|engineer|biologist|naturalist|astronomer|economist|inventor|astronaut|physician|computer|psychologist|geneticist|neuroscientist|statistician|researcher|polymath/,
+ med:/television presenter|\bhost\b|radio|anchor|youtuber|streamer|influencer|podcaster|personality|socialite|reality|internet celebrity|\bmodel\b|blogger/,
+ mil:/military|army|navy|naval|(?<!attorney |surgeon |governor |postmaster |secretary |solicitor )\bgeneral\b|admiral|soldier|commander|\bofficer in|aviator|pilot/,
+ art:/painter|sculptor|photographer|(?<!martial |recording |hip hop |rap |con )\bartist\b|designer|architect|illustrator|fashion/};
+function mainCats(p){
+  const inf=p.c[0]==='inf', rest=p.c.filter(c=>c!=='inf'), at=(t,c)=>MAINRX[c]?t.search(MAINRX[c]):-1;
+  const d=p.d.toLowerCase();
+  let m=rest.map(c=>[c,at(d,c)]).filter(x=>x[1]>=0).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+  if(!m.length){ // nothing in the description: a top office, then their first listed occupation
+    if(p.of&&rest.includes('pol'))m=['pol'];
+    else for(const o of p.occ||[]){const c=rest.find(c=>at(o.toLowerCase(),c)>=0);if(c){m=[c];break}}
+    if(!m.length)m=rest.slice(0,1);
+  }
+  return inf?['inf',...m.slice(0,1)]:m.slice(0,2);
+}
+// Wikidata's "lapsed Catholic" means they left, so don't count it as Catholic unless Catholicism is listed too.
+function fixFaith(p){
+  if(!(p.rel||[]).includes('lapsed Catholic'))return;
+  const still=p.rel.some(r=>r!=='lapsed Catholic'&&/cathol|latin church/i.test(r));
+  if(!still)p.rf=p.rf.filter(r=>r!=='Catholic').concat('Former Catholic');
+}
 let PL,P,STATES,BYID;
 
 fetch('data.json').then(r=>r.json()).then(init).catch(e=>{$('#app').innerHTML='<div class="card">Could not load data.json: '+esc(e.message)+'</div>'});
@@ -158,7 +196,10 @@ function init(D){
     const bp=p.bp!=null?PL[p.bp]:null, rp=p.rp!=null?PL[p.rp]:null;
     p.bst=bp&&bp[4]==='United States'?bp[3]:null; p.bco=bp?bp[4]:null; p.bcity=bp?bp[0]:null;
     p.rst=rp?rp[3]:p.bst; p.rcity=rp?rp[0]:p.bcity;
-    p.nm=(p.sp||[]).length; p.nd=(p.sp||[]).filter(s=>s[3]==='d').length;
+    // no spouse listed means unknown, not "never married"; divorces are only known when we know how each marriage ended
+    p.nm=p.sp&&p.sp.length?p.sp.length:null; p.nd=p.nm?p.sp.filter(s=>s[3]==='d').length:null;
+    p.ndk=p.nm!=null&&p.sp.every(s=>'dwxs'.includes(s[3]||'-')||(!s[3]&&!s[2]&&!p.x));
+    p.mc=mainCats(p); p.c=[...p.mc,...p.c.filter(c=>!p.mc.includes(c))]; fixFaith(p);
     const f=(p.sp||[]).find(s=>s[1]); p.fma=f?f[1]-y:null;
     p.alive=!p.x; p.age=p.alive?ageAt(p.b,TODAY):null;
     p.lc=p.n.toLowerCase();
@@ -221,7 +262,7 @@ function openP(p){
    FAM&&FAM.adj.has(p)&&['Famous family',FAM.adj.get(p).slice().sort((a,b)=>byFame(a.o,b.o)).slice(0,12).map(e=>`<button class="lnk" data-id="${e.o.id}">${esc(e.o.n)}</button> <span class="note">${esc(e.w)}</span>`).join(' · ')+` · <a href="#family?p=${p.id}" onclick="document.getElementById('dlg').close()">family tree</a>`],
    ['Known as',esc((p.occ||[]).join(', ')||'—')],
   ].filter(Boolean);
-  $('#dlgBody').innerHTML=`<button class="close" aria-label="Close">×</button><div class="dh"><div class="ph" ${u?`style="background-image:url('${u}')"`:''}></div><div><h2>${esc(p.n)}</h2><div class="sub">${esc(p.d)}</div>${p.c.map(c=>`<span class="tag ${c==='inf'?'inf':''}">${CATN[c]}</span>`).join('')}</div></div>
+  $('#dlgBody').innerHTML=`<button class="close" aria-label="Close">×</button><div class="dh"><div class="ph" ${u?`style="background-image:url('${u}')"`:''}></div><div><h2>${esc(p.n)}</h2><div class="sub">${esc(p.d)}</div>${p.mc.map(c=>`<span class="tag ${c==='inf'?'inf':''}">${CATN[c]}</span>`).join('')}</div></div>
   <dl class="kv">${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>
   <p class="note" style="margin-top:14px"><a href="https://en.wikipedia.org/wiki/Special:GoToLinkedPage/enwiki/${p.id}" target="_blank" rel="noopener">Wikipedia</a> · <a href="https://www.wikidata.org/wiki/${p.id}" target="_blank" rel="noopener">Wikidata (fix a fact)</a> · <a href="#compare?a=${p.id}" onclick="document.getElementById('dlg').close()">Compare with someone</a></p>`;
   $('#dlg').showModal();
@@ -579,9 +620,9 @@ function cmpRun(A,B){
     (A.rel||B.rel)&&['Religion',esc((A.rel||[]).join(', ')||'—'),esc((B.rel||[]).join(', ')||'—')],
     (A.pl||B.pl)&&['Politics',A.pl?(A.pl[0]==='D'?'Democrat':'Republican'):'—',B.pl?(B.pl[0]==='D'?'Democrat':'Republican'):'—'],
     (A.edu||B.edu)&&['Schools',schools(A)||'—',schools(B)||'—'],
-    ['Marriages',A.nm,B.nm,A.nm,B.nm],
+    (A.nm||B.nm)&&['Marriages listed',A.nm??'—',B.nm??'—',A.nm,B.nm],
     (A.k!=null||B.k!=null)&&['Kids',A.k??'—',B.k??'—',A.k??null,B.k??null],
-    ['Kind of famous',A.c.map(c=>CATN[c]).join(', '),B.c.map(c=>CATN[c]).join(', ')],
+    ['Kind of famous',A.mc.map(c=>CATN[c]).join(', '),B.mc.map(c=>CATN[c]).join(', ')],
   ].filter(Boolean);
   // what they share
   const same=[];
@@ -602,7 +643,7 @@ function cmpRun(A,B){
   for(const a of A.a||[])S((B.a||[]).includes(a),`Both won ${a==='Hall of Fame'?'a Hall of Fame induction':a==='Walk of Fame'?'a Walk of Fame star':a==='Kennedy Center Honors'?'Kennedy Center Honors':'a'+(/^[AEIOU]/.test(a)?'n ':' ')+a}`);
   for(const o of A.of||[])S((B.of||[]).includes(o)&&OFFN[o],`Both served as ${OFFN[o]?.[0]}`);
   for(const y of A.t1||[])S((B.t1||[]).includes(y),`Both on the TIME100 in ${y}`);
-  for(const c of A.c)S(B.c.includes(c),`Both ${CATN[c]}`);
+  for(const c of A.mc)S(B.mc.includes(c),`Both ${CATN[c]}`);
   S(A.h&&B.h&&Math.abs(A.h-B.h)<=1,`Same height (${ftin(A.h)})`);
   S(A.nm&&A.nm===B.nm,`Both married ${A.nm===1?'once':A.nm===2?'twice':A.nm+' times'}`);
   S(A.k!=null&&A.k===B.k&&A.k>0,`Both have ${A.k} kid${A.k===1?'':'s'}`);
@@ -828,12 +869,13 @@ function lists(){
   DEGS=[['BA','Bachelor\'s'],['MA','Master\'s'],['MBA','MBA'],['JD','Law degree (JD)'],['PHD','PhD / doctorate'],['MD','Medical degree (MD)']];
 }
 const degKind=d=>{if(!d)return null;d=d.toLowerCase();return /business administration/.test(d)&&/master/.test(d)?'MBA':/juris|laws/.test(d)?'JD':/medicine/.test(d)?'MD':/philosophy|doctor|doctorate/.test(d)?'PHD':/master/.test(d)?'MA':/bachelor/.test(d)?'BA':null};
-function vMe(){
+function vMe(fill=true){
   lists();
+  if(fill&&!ME.b&&MYB)ME.b=MYB;
   const hts=[];for(let i=56;i<=84;i++)hts.push([i,`${Math.floor(i/12)}′${i%12}″`]);
   $('#app').innerHTML=`<section class="card"><h2>Just like me</h2><p class="sub">Fill in as much or as little as you like. Nothing leaves your browser.</p>
   <div class="ctl" id="meform">
-   <div><label>Birthday</label><input type="date" data-k="b" value="${ME.b||MYB||''}"></div>
+   <div><label>Birthday</label><input type="date" data-k="b" value="${ME.b||''}"></div>
    <div><label>Gender</label><select data-k="g">${opts(Object.entries(GN).slice(0,6),ME.g)}</select></div>
    <div><label>State you were born in</label><select data-k="bst">${opts(STATES,ME.bst)}</select></div>
    <div><label>State you grew up in</label><select data-k="rst">${opts(STATES,ME.rst)}</select></div>
@@ -845,7 +887,7 @@ function vMe(){
    <div><label>Degree</label><select data-k="deg">${opts(DEGS,ME.deg)}</select></div>
    <div><label>What you studied</label><input data-k="maj" list="dlMaj" value="${esc(ME.maj||'')}" placeholder="e.g. economics"></div>
    <div><label>Politics</label><select data-k="pl">${opts([['D','Democrat'],['R','Republican']],ME.pl)}</select></div>
-   <div><label>Times married</label><select data-k="nm">${opts([0,1,2,3,4,5],ME.nm)}</select></div>
+   <div><label>Times married</label><select data-k="nm">${opts([1,2,3,4,5],ME.nm)}</select></div>
    <div><label>Times divorced</label><select data-k="nd">${opts([0,1,2,3,4],ME.nd)}</select></div>
    <div><label>Age at first marriage</label><input type="number" data-k="fma" min="14" max="90" value="${ME.fma||''}" style="width:90px"></div>
    <div><label>Kids</label><select data-k="k">${opts([0,1,2,3,4,5,6,7,8],ME.k)}</select></div>
@@ -857,44 +899,90 @@ function vMe(){
   <datalist id="dlSchool">${SCHOOLS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
   <datalist id="dlMaj">${MAJORS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
   <datalist id="dlTeam">${[...new Set(P.flatMap(p=>(p.team||[]).concat(p.fan||[])))].sort().map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <p class="note">Never married? Leave that one blank: Wikidata doesn't record who never married, only who did.</p>
   </section><div id="meout"></div>`;
   $$('#meform [data-k]').forEach(el=>el.addEventListener('change',()=>{ME[el.dataset.k]=el.value;if(!el.value)delete ME[el.dataset.k];try{localStorage.setItem('cjlu_me',JSON.stringify(ME))}catch(e){};meRun()}));
-  $('#meclear').onclick=()=>{ME={};try{localStorage.removeItem('cjlu_me')}catch(e){};vMe()};
+  $('#meclear').onclick=()=>{ME={};try{localStorage.removeItem('cjlu_me')}catch(e){};vMe(false)};
   meRun();
 }
+/* Each answer becomes one or more traits:
+   k answer it came from · name · lab chip and heading · fn who matches · known who we have the fact for
+   their(p) what to show when it differs · rel how much it matters (weekday and star sign are just for fun)
+   grp overlapping traits, only the best one scores · bonus never counts as a miss */
 function meTraits(){
-  const T=[]; const lc=s=>(s||'').toLowerCase().trim();
+  const T=[], lc=s=>(s||'').toLowerCase().trim(), add=(k,name,lab,fn,known,their,o={})=>T.push({k,name,lab,fn,known,their,rel:1,...o});
+  const plural=(n,w)=>`${n} ${w}${n==1?'':'s'}`, edu=p=>p.edu||[];
   if(ME.b){const [y,m,d]=ME.b.split('-').map(Number),wd=new Date(Date.UTC(y,m-1,d)).getUTCDay(),z=zodiac(m,d);
-    T.push(['Same birthday ('+MO[m-1]+' '+d+')',p=>p.m===m&&p.dd===d,null,3]);
-    T.push(['Born on a '+WD[wd],p=>p.wd===wd]);T.push(['Also a '+ZOD[z][0],p=>p.z===z]);T.push(['Also born in '+y,p=>p.y===y,null,2]);T.push(['Also a '+gen(y),p=>gen(p.y)===gen(y),null,.5])}
-  if(ME.g)T.push([GN[ME.g],p=>p.g===ME.g,p=>p.g,.5]);
-  if(ME.bst)T.push(['Born in '+ME.bst,p=>p.bst===ME.bst,null,2]);
-  if(ME.rst)T.push(['Grew up in '+ME.rst,p=>p.rst===ME.rst,null,2]);
-  if(ME.city){const c=lc(ME.city);T.push(['From '+ME.city,p=>lc(p.bcity)===c||lc(p.rcity)===c,null,3])}
-  if(ME.rf)T.push([ME.rf,p=>(p.rf||[]).includes(ME.rf),p=>p.rf,2]);
-  if(ME.jw)T.push(['Jewish',p=>!!p.jw,null,2]);
-  if(ME.o)T.push([ME.o,p=>p.o===ME.o,p=>p.o,2]);
-  if(ME.school){const s=lc(ME.school);T.push(['Went to '+ME.school,p=>(p.edu||[]).some(e=>lc(e[0])===s),p=>p.edu,3])}
-  if(ME.deg)T.push([DEGS.find(d=>d[0]===ME.deg)[1],p=>(p.edu||[]).some(e=>degKind(e[1])===ME.deg),p=>(p.edu||[]).some(e=>e[1])||null,1.5]);
-  if(ME.maj){const s=lc(ME.maj);T.push(['Studied '+ME.maj,p=>(p.edu||[]).some(e=>lc(e[2])===s),p=>(p.edu||[]).some(e=>e[2])||null,2])}
-  if(ME.pl)T.push([ME.pl==='D'?'Democrats':'Republicans',p=>p.pl&&p.pl[0]===ME.pl,p=>p.pl,1.5]);
-  if(ME.nm!=null&&ME.nm!=='')T.push([`Married ${ME.nm} time${ME.nm==1?'':'s'}`,p=>p.nm==ME.nm,p=>p.sp||(p.k!=null?1:null)]);
-  if(ME.nd!=null&&ME.nd!=='')T.push([`Divorced ${ME.nd} time${ME.nd==1?'':'s'}`,p=>p.nd==ME.nd,p=>p.sp]);
-  if(ME.fma)T.push([`First married around ${ME.fma}`,p=>p.fma!=null&&Math.abs(p.fma-ME.fma)<=1,p=>p.fma]);
-  if(ME.k!=null&&ME.k!=='')T.push([`${ME.k} kid${ME.k==1?'':'s'}`,p=>p.k==ME.k,p=>p.k]);
-  if(ME.h)T.push([`About ${ftin(ME.h*2.54)} tall`,p=>p.h&&Math.abs(p.h-ME.h*2.54)<=1.3,p=>p.h]);
-  if(ME.team){const s=lc(ME.team);T.push(['Tied to the '+ME.team,p=>lc(p.fan)===s||(p.team||[]).some(t=>lc(t)===s),null,3])}
+    add('b','Birthday','Same birthday ('+MO[m-1]+' '+d+')',p=>p.m===m&&p.dd===d,p=>p.m!=null,p=>MO[p.m-1]+' '+p.dd,{grp:'day'});
+    add('b','','Born on a '+WD[wd],p=>p.wd===wd,p=>p.wd!=null,null,{bonus:1,rel:.25});
+    add('b','','Also a '+ZOD[z][0],p=>p.z===z,p=>p.z!=null,null,{bonus:1,rel:.25,grp:'day'});
+    add('b','','Also born in '+y,p=>p.y===y,p=>true,null,{bonus:1,rel:.6,grp:'era'});
+    add('b','','Also a '+gen(y),p=>gen(p.y)===gen(y),p=>true,null,{bonus:1,rel:.6,grp:'era'})}
+  if(ME.g)add('g','Gender',GN[ME.g],p=>p.g===ME.g,p=>p.g,p=>GN[p.g]);
+  if(ME.bst)add('bst','Birthplace','Born in '+ME.bst,p=>p.bst===ME.bst,p=>p.bp!=null,p=>place(p.bp),{grp:'home'});
+  if(ME.rst)add('rst','Grew up','Grew up in '+ME.rst,p=>p.rp!=null&&p.rst===ME.rst,p=>p.rp!=null,p=>place(p.rp),{grp:'home'});
+  if(ME.city){const c=lc(ME.city);add('city','Hometown','From '+ME.city,p=>lc(p.bcity)===c||lc(p.rcity)===c,p=>p.bcity||p.rcity,p=>p.rcity||p.bcity,{grp:'home'})}
+  if(ME.rf)add('rf','Religion',ME.rf,p=>(p.rf||[]).includes(ME.rf),
+    // plain "Christian" could be any church, so it can't rule Protestant, Catholic and so on in or out
+    p=>p.rf&&p.rf.length&&(p.rf.includes(ME.rf)||!(p.rf.length===1&&p.rf[0]==='Christian')),p=>p.rf.join(', '),{grp:'faith'});
+  if(ME.jw)add('jw','Jewish heritage','Jewish',p=>!!p.jw,p=>!!p.jw,null,{grp:'faith',base:P.length});
+  if(ME.o)add('o','Orientation',ME.o,p=>p.o===ME.o,p=>p.o,p=>p.o);
+  if(ME.school){const s=lc(ME.school),f=p=>edu(p).some(e=>lc(e[0])===s),up=p=>edu(p).filter(e=>!['h','p'].includes(eduLevel(e)));
+    add('school','School','Went to '+ME.school,f,p=>f(p)||up(p).length,p=>up(p).slice(0,2).map(e=>e[0]).join(', '))}
+  if(ME.deg)add('deg','Degree',DEGS.find(d=>d[0]===ME.deg)[1],p=>edu(p).some(e=>degKind(e[1])===ME.deg),p=>edu(p).some(e=>degKind(e[1])),
+    p=>[...new Set(edu(p).map(e=>degKind(e[1])).filter(Boolean))].map(k=>DEGS.find(d=>d[0]===k)[1]).join(', '));
+  if(ME.maj){const s=lc(ME.maj);add('maj','Studied','Studied '+ME.maj,p=>edu(p).some(e=>lc(e[2])===s),p=>edu(p).some(e=>e[2]),p=>[...new Set(edu(p).map(e=>e[2]).filter(Boolean))].slice(0,2).join(', '))}
+  if(ME.pl)add('pl','Politics',ME.pl==='D'?'Democrat':'Republican',p=>p.pl&&p.pl[0]===ME.pl,p=>p.pl,p=>p.pl[0]==='D'?'Democrat':'Republican');
+  if(+ME.nm>0)add('nm','Marriages',`Married ${plural(ME.nm,'time')}`,p=>p.nm==ME.nm,p=>p.nm!=null,p=>p.nm+' listed',{grp:'mar'});
+  if(ME.nd!=null&&ME.nd!=='')add('nd','Divorces',+ME.nd?`Divorced ${plural(ME.nd,'time')}`:'Married, never divorced',p=>p.ndk&&p.nd==ME.nd,p=>p.ndk,p=>String(p.nd),{grp:'mar'});
+  if(ME.fma)add('fma','Age at first marriage',`First married around ${ME.fma}`,p=>p.fma!=null&&Math.abs(p.fma-ME.fma)<=1,p=>p.fma!=null,p=>String(p.fma));
+  if(ME.k!=null&&ME.k!=='')add('k','Kids',plural(ME.k,'kid'),p=>p.k!=null&&p.k==ME.k,p=>p.k!=null,p=>String(p.k));
+  if(ME.h)add('h','Height',`About ${ftin(ME.h*2.54)} tall`,p=>p.h&&Math.abs(p.h-ME.h*2.54)<=1.3,p=>p.h,p=>ftin(p.h));
+  if(ME.team){const s=lc(ME.team);add('team','Team','Tied to the '+ME.team,p=>lc(p.fan)===s||(p.team||[]).some(t=>lc(t)===s),p=>p.fan||(p.team||[]).length,p=>p.fan||p.team.slice(0,2).join(', '))}
+  for(const t of T){
+    t.list=P.filter(t.fn); t.hit=new Set(t.list); t.nk=P.filter(t.known).length;
+    // rarer = worth more: each halving of the share who match adds a point, up to 8
+    t.w=t.rel*Math.min(8,Math.log2((t.base||t.nk||1)/Math.max(1,t.list.length)));
+  }
   return T;
+}
+// People who never get the headline spot (they can still show up in the lists below it).
+const NOTWIN_N=new Set(['Joseph Stalin','Mao Zedong','Benito Mussolini','Idi Amin','Kim Jong-il','Kim Jong Un','Kim Il-sung','Augusto Pinochet','Bill Cosby','R. Kelly','Nathan Bedford Forrest','Adolf Eichmann','Josef Mengele','Reinhard Heydrich','Albert Speer','Rudolf Hess','Martin Bormann','Leopold II of Belgium','Slobodan Milošević','Ratko Mladić','Radovan Karadžić','Eva Braun']);
+const canTwin=p=>p.c[0]!=='inf'&&!NOTWIN_N.has(p.n)&&!/nazi|dictator|war crim|genocid|terroris|sex offender|murder|convicted|white supremac|extremist/i.test(p.d)
+  &&!(p.conv||[]).some(c=>/murder|homicide|manslaughter|rape|sex|indecent assault|war crime|humanity|genocid|cleansing|kidnap|child/i.test(c));
+function meRank(T){
+  const out=[];
+  for(const p of P){
+    const hits=T.filter(t=>t.hit.has(p)); if(!hits.length)continue;
+    const best={}; let pts=0;
+    hits.forEach((t,i)=>{const g=t.grp||'_'+i;best[g]=Math.max(best[g]||0,t.w)});
+    for(const g in best)pts+=best[g];
+    const real=T.filter(t=>!t.bonus), miss=real.filter(t=>!t.hit.has(p)&&t.known(p)), unk=real.filter(t=>!t.hit.has(p)&&!t.known(p));
+    const yes=hits.filter(t=>!t.bonus).length;
+    out.push({p,hits,miss,unk,yes,of:yes+miss.length,score:pts-.3*miss.length+1.5*p.fs/100});
+  }
+  return out.sort((a,b)=>b.score-a.score||b.p.fs-a.p.fs);
+}
+const tally=r=>r.of?`${r.yes} of ${r.of} known answer${r.of===1?'':'s'} match${r.of===1&&r.yes===1?'es':''}`:'';
+function twinCard(r){
+  const {p}=r,u=img(p,400);
+  return `<section class="card twin"><div class="ph" role="img" aria-label="${esc(p.n)}" ${u?`style="background-image:url('${u}')"`:''}>${u?'':esc(initials(p.n))}</div>
+  <div class="tw"><div class="sub" style="margin:0">Your celebrity twin is</div><h2>${esc(p.n)}</h2><p class="sub">${esc(short(p))} · ${lifespan(p)}</p>
+  ${tally(r)?`<p class="tally">${tally(r)}</p>`:''}
+  <h3>What you share</h3><ul class="yes">${r.hits.map(t=>`<li>${esc(t.lab)}</li>`).join('')}</ul>
+  ${r.miss.length?`<h3>Where you differ</h3><ul class="no">${r.miss.map(t=>`<li>${esc(t.name)}: ${esc(t.their?t.their(p):'different')}</li>`).join('')}</ul>`:''}
+  ${r.unk.length?`<p class="note">Not on record for them: ${esc(r.unk.map(t=>t.name.toLowerCase()).join(', '))}.</p>`:''}
+  <button class="btn" data-id="${p.id}">See their full card</button></div></section>`;
 }
 function meRun(){
   const T=meTraits(), out=$('#meout');
   if(!T.length){out.innerHTML='';return}
-  const score=new Map(), hits=new Map();
-  const secs=T.map(([lab,fn,has,w=1])=>{const l=P.filter(fn);l.forEach(p=>{score.set(p,(score.get(p)||0)+w);(hits.get(p)||hits.set(p,[]).get(p)).push(lab)});return [lab,l.sort(byFame),has?P.filter(p=>{const v=has(p);return v!=null&&v!==false&&!(Array.isArray(v)&&!v.length)}).length:null]});
-  const best=[...score].sort((a,b)=>b[1]-a[1]||b[0].s-a[0].s).slice(0,24);
-  out.innerHTML=`<section class="card"><h2>Your closest celebrity matches</h2><p class="sub">Ranked by how many of your answers they share (rarer things like your hometown or school count more).</p>
-  <div class="people">${best.map(([p])=>card(p,`<div class="match">${hits.get(p).map(h=>`<span class="tag">${esc(h)}</span>`).join('')}</div>`)).join('')}</div></section>
-  ${secs.map(([lab,l,known])=>`<section class="card"><h2>${esc(lab)}</h2><p class="sub">${fmt(l.length)} famous ${l.length===1?'person':'people'}${known?` (out of ${fmt(known)} we have this fact for)`:''}</p>${l.length?`<div class="row">${l.slice(0,40).map(p=>card(p)).join('')}</div>`:''}</section>`).join('')}`;
+  const ranked=meRank(T), answers=new Set(T.map(t=>t.k)).size;
+  const twin=answers>1?ranked.find(r=>r.hits.length>1&&canTwin(r.p)):null, rest=ranked.filter(r=>r!==twin).slice(0,24);
+  out.innerHTML=(twin?twinCard(twin):`<section class="card"><h2>${answers<2?'Add one more answer to find your celebrity twin':'No twin yet'}</h2><p class="sub">${answers<2?'Two or more answers are enough for a match.':'Nobody shares two of your answers. Try adding another.'}</p></section>`)
+  +`<section class="card"><h2>${twin?'More close matches':'Your closest matches'}</h2><p class="sub">The fewer famous people who share an answer, the more it counts. Weekday and star sign count a little, and better-known people get a small boost. Facts we don't have never count against anyone. People known for serious crimes can appear here, but not as your twin.</p>
+  <div class="people">${rest.map(r=>card(r.p,`<div class="match">${r.hits.map(t=>`<span class="tag">${esc(t.lab)}</span>`).join('')}</div>${tally(r)?`<div style="margin-top:4px">${tally(r)}</div>`:''}`)).join('')}</div></section>
+  ${T.map(t=>{const l=t.list.sort(byFame);return `<section class="card"><h2>${esc(t.lab)}</h2><p class="sub">${fmt(l.length)} famous ${l.length===1?'person':'people'}${!t.base&&t.nk<P.length*.97?` (out of ${fmt(t.nk)} we have this fact for)`:''}</p>${l.length?`<div class="row">${l.slice(0,40).map(p=>card(p)).join('')}</div>`:''}</section>`}).join('')}`;
 }
 
 /* ---------- explore ---------- */
@@ -1231,6 +1319,8 @@ function vAbout(){
    <li><b>Religion</b> is what Wikidata lists, which may be how they were raised or what they practice; it doesn't separate the two. "Jewish" in the filters includes people listed with Jewish heritage.</li>
    <li><b>Grew up</b> is hand-checked for about 70 well-known people. For everyone else it's the town of the high school they went to, when Wikidata has one.</li>
    <li><b>Politics</b> is party membership on Wikidata (mostly politicians), plus about 40 hand-picked public endorsements, like Taylor Swift endorsing Harris in 2024 or Elon Musk campaigning for Trump.</li>
+   <li><b>Marriages</b> only counts spouses Wikidata lists, so it can run low. Nobody listed means unknown, not "never married".</li>
+   <li><b>Kind of famous</b> on a card is the one or two things their description leads with. The filters are wider: they also find people by side jobs, like an actor who once boxed.</li>
    <li><b>Kids and siblings</b> lean low: siblings only counts ones with their own Wikidata entry, and kids uses the "number of children" field when there is one.</li>
    <li><b>"Infamous"</b> is for people famous <i>for</i> their crimes: serial killers, mobsters, fraudsters, assassins, terrorists, outlaws and the like. A politician, actor or athlete with a conviction on their record isn't tagged, though their card still lists what they were convicted of.</li>
   </ul>
